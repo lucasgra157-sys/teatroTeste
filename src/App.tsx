@@ -1,33 +1,42 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Camera,
+  Clapperboard,
   Download,
   Maximize2,
   Minimize2,
   Pause,
   Play,
-  Plus,
   Sparkles,
   Square,
   Theater,
+  Users,
   Video,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { ariaVoice } from './audio/ariaVoice';
 import { soundEngine } from './audio/soundEngine';
+import { EpisodeBar } from './components/EpisodeBar';
 import { SidebarPanel, StudioTab } from './components/SidebarPanel';
 import { StageCanvas, StageCanvasHandle } from './components/StageCanvas';
-import { DEFAULT_SETTINGS, PROP_BY_ID, PUPPET_BY_ID, PUPPET_CATALOG } from './data/catalog';
+import { DEFAULT_SETTINGS, DEPTH_PRESETS, PROP_BY_ID, PUPPET_BY_ID, PUPPET_CATALOG } from './data/catalog';
+import { EPISODE_LIBRARY, generateRandomEpisode } from './data/episodes';
+import { getEpisodeTotalDuration, validateEpisodeScript } from './engine/scriptValidator';
 import {
   ActId,
+  EmotionId,
+  EpisodeScript,
+  HeldPropId,
   LimbState,
   PropId,
   PuppetId,
+  StageDepth,
   StageProp,
   StagePuppet,
-  StorySceneSnapshot,
+  StudioMode,
   StudioSettings,
 } from './types/studio';
 
@@ -45,28 +54,38 @@ function createStagePuppet(
     label: string;
     x: number;
     y: number;
+    depth: StageDepth;
     zOrder: number;
     scale: number;
     flip: 1 | -1;
     act: ActId;
+    emotion: EmotionId;
+    heldProp: HeldPropId;
+    wearingCrown: boolean;
     speech: string;
     ropeDown: boolean;
     startRaised: boolean;
   }> = {}
 ): StagePuppet {
   const def = PUPPET_BY_ID[defId] || PUPPET_CATALOG[0];
+  const depth = opts.depth ?? 'meio';
+  const dPreset = DEPTH_PRESETS[depth];
   const startRaised = opts.startRaised ?? true;
   return {
     uid: opts.uid || nextUid('puppet'),
     defId,
     label: opts.label || def.name,
     x: opts.x ?? 0.5,
-    y: opts.y ?? 0.68,
+    y: opts.y ?? dPreset.y,
+    depth,
     zOrder: opts.zOrder ?? ++uidCounter,
-    scale: opts.scale ?? 1,
+    scale: opts.scale ?? dPreset.scale,
     flip: opts.flip ?? 1,
     act: opts.act ?? def.defaultAct,
+    emotion: opts.emotion ?? 'feliz',
     speech: opts.speech ?? '',
+    heldProp: opts.heldProp ?? 'none',
+    wearingCrown: opts.wearingCrown ?? defId === 'rei',
     ropeDown: opts.ropeDown ?? true,
     dropY: startRaised ? -1.05 : 0,
     dropVy: 0,
@@ -74,10 +93,17 @@ function createStagePuppet(
     tugV: 0,
     phase: Math.random() * 8,
     swayPhase: Math.random() * 6,
+    alpha: 1,
+    extraSpin: 0,
+    runDustTimer: 0,
     arms: [emptyLimb(), emptyLimb()],
     legs: [emptyLimb(), emptyLimb()],
     landCooldown: 0,
     bowCooldown: 0,
+    isWalking: false,
+    headLookAngle: 0,
+    blinkSeed: Math.random(),
+    scriptRopeActive: true,
   };
 }
 
@@ -89,12 +115,14 @@ function createStageProp(
     x: number;
     y: number;
     scale: number;
+    layer: StageDepth;
     ropeDown: boolean;
     flip: 1 | -1;
     startRaised: boolean;
+    textLabel: string;
   }> = {}
 ): StageProp {
-  const def = PROP_BY_ID[defId];
+  const def = PROP_BY_ID[defId] || PROP_BY_ID.sol;
   const startRaised = opts.startRaised ?? true;
   return {
     uid: opts.uid || nextUid('prop'),
@@ -103,6 +131,7 @@ function createStageProp(
     x: opts.x ?? 0.5,
     y: opts.y ?? def.defaultY,
     scale: opts.scale ?? 1,
+    layer: opts.layer ?? (def.category === 'ceu' ? 'fundo' : 'meio'),
     ropeDown: opts.ropeDown ?? true,
     dropY: startRaised ? -1.05 : 0,
     dropVy: 0,
@@ -111,202 +140,47 @@ function createStageProp(
     swayPhase: Math.random() * 6,
     flip: opts.flip ?? 1,
     burstTick: 0,
+    textLabel: opts.textLabel,
+    openProgress: 0,
+    scriptRopeVisible: true,
   };
 }
 
-function createInitialScenes(): StorySceneSnapshot[] {
+function buildDefaultFreeCast(): StagePuppet[] {
   return [
-    {
-      id: 'cena-1',
-      title: 'Cena 1',
-      backdrop: 'bosque',
-      curtainOpen: 1,
-      puppets: [
-        {
-          uid: 'p-init-1',
-          defId: 'arlequim',
-          label: 'Arlequim',
-          x: 0.23,
-          y: 0.69,
-          scale: 1,
-          flip: 1,
-          act: 'danca',
-          speech: 'Bem-vindos ao teatro!',
-          ropeDown: true,
-        },
-        {
-          uid: 'p-init-2',
-          defId: 'bailarina',
-          label: 'Bailarina',
-          x: 0.42,
-          y: 0.67,
-          scale: 1,
-          flip: 1,
-          act: 'piao',
-          speech: '',
-          ropeDown: true,
-        },
-        {
-          uid: 'p-init-3',
-          defId: 'dragao',
-          label: 'Dragãozinho',
-          x: 0.62,
-          y: 0.68,
-          scale: 1,
-          flip: -1,
-          act: 'salto',
-          speech: '',
-          ropeDown: true,
-        },
-        {
-          uid: 'p-init-4',
-          defId: 'coelho',
-          label: 'Coelhinho',
-          x: 0.79,
-          y: 0.69,
-          scale: 0.96,
-          flip: -1,
-          act: 'aceno',
-          speech: 'Olá, amiguinhos!',
-          ropeDown: true,
-        },
-      ],
-      props: [
-        {
-          uid: 'pr-init-1',
-          defId: 'sol',
-          label: 'Sol Sorridente',
-          x: 0.16,
-          y: 0.21,
-          scale: 1,
-          ropeDown: true,
-          flip: 1,
-        },
-        {
-          uid: 'pr-init-2',
-          defId: 'nuvem',
-          label: 'Nuvem Fofinha',
-          x: 0.83,
-          y: 0.22,
-          scale: 0.95,
-          ropeDown: true,
-          flip: 1,
-        },
-        {
-          uid: 'pr-init-3',
-          defId: 'presente',
-          label: 'Caixa Surpresa',
-          x: 0.51,
-          y: 0.73,
-          scale: 0.85,
-          ropeDown: true,
-          flip: 1,
-        },
-      ],
-    },
-    {
-      id: 'cena-2',
-      title: 'Cena 2',
-      backdrop: 'espaco',
-      curtainOpen: 1,
-      puppets: [
-        {
-          uid: 'p-s2-1',
-          defId: 'astronauta',
-          label: 'Astronauta',
-          x: 0.34,
-          y: 0.62,
-          scale: 1.04,
-          flip: 1,
-          act: 'salto',
-          speech: 'Rumo às estrelas!',
-          ropeDown: true,
-        },
-        {
-          uid: 'p-s2-2',
-          defId: 'robo',
-          label: 'Robô de Lata',
-          x: 0.54,
-          y: 0.68,
-          scale: 1,
-          flip: 1,
-          act: 'marcha',
-          speech: 'Bip-bop!',
-          ropeDown: true,
-        },
-        {
-          uid: 'p-s2-3',
-          defId: 'fantasma',
-          label: 'Fantasminha',
-          x: 0.74,
-          y: 0.58,
-          scale: 0.98,
-          flip: -1,
-          act: 'danca',
-          speech: '',
-          ropeDown: true,
-        },
-      ],
-      props: [
-        {
-          uid: 'pr-s2-1',
-          defId: 'foguete',
-          label: 'Foguete de Papel',
-          x: 0.18,
-          y: 0.34,
-          scale: 1.05,
-          ropeDown: true,
-          flip: 1,
-        },
-        {
-          uid: 'pr-s2-2',
-          defId: 'lua',
-          label: 'Lua Minguante',
-          x: 0.84,
-          y: 0.22,
-          scale: 1,
-          ropeDown: true,
-          flip: 1,
-        },
-        {
-          uid: 'pr-s2-3',
-          defId: 'estrela',
-          label: 'Estrela Dourada',
-          x: 0.48,
-          y: 0.22,
-          scale: 0.9,
-          ropeDown: true,
-          flip: 1,
-        },
-      ],
-    },
+    createStagePuppet('arlequim', { x: 0.23, act: 'danca', speech: 'Bem-vindos!', startRaised: true }),
+    createStagePuppet('bailarina', { x: 0.42, act: 'piao', startRaised: true }),
+    createStagePuppet('dragao', { x: 0.62, flip: -1, act: 'salto', startRaised: true }),
+    createStagePuppet('coelho', { x: 0.79, flip: -1, act: 'aceno', speech: 'Olá, turma!', startRaised: true }),
+  ];
+}
+
+function buildDefaultFreeProps(): StageProp[] {
+  return [
+    createStageProp('sol', { x: 0.16, y: 0.21, layer: 'fundo', startRaised: true }),
+    createStageProp('nuvem', { x: 0.83, y: 0.22, layer: 'fundo', startRaised: true }),
+    createStageProp('presente', { x: 0.51, y: 0.71, scale: 0.9, layer: 'meio', startRaised: true }),
   ];
 }
 
 export default function App() {
   const stageRef = useRef<StageCanvasHandle | null>(null);
-  const initialScenes = useRef<StorySceneSnapshot[]>(createInitialScenes());
 
-  const [scenes, setScenes] = useState<StorySceneSnapshot[]>(initialScenes.current);
-  const [activeSceneId, setActiveSceneId] = useState<string>(initialScenes.current[0].id);
+  const [mode, setMode] = useState<StudioMode>('episodio');
+  const [episodeLibrary, setEpisodeLibrary] = useState<EpisodeScript[]>(EPISODE_LIBRARY);
+  const [activeEpisode, setActiveEpisode] = useState<EpisodeScript>(EPISODE_LIBRARY[0]);
+  const [epSceneIndex, setEpSceneIndex] = useState(0);
+  const [epSceneElapsed, setEpSceneElapsed] = useState(0);
+  const [epTotalElapsed, setEpTotalElapsed] = useState(0);
+  const [epPlaying, setEpPlaying] = useState(true);
+  const [rehearsalMode, setRehearsalMode] = useState(false);
 
-  const [puppets, setPuppets] = useState<StagePuppet[]>(() =>
-    initialScenes.current[0].puppets.map((p) =>
-      createStagePuppet(p.defId, { ...p, startRaised: true })
-    )
-  );
-  const [propsList, setPropsList] = useState<StageProp[]>(() =>
-    initialScenes.current[0].props.map((pr) =>
-      createStageProp(pr.defId, { ...pr, startRaised: true })
-    )
-  );
-
+  const [puppets, setPuppets] = useState<StagePuppet[]>(() => buildDefaultFreeCast());
+  const [propsList, setPropsList] = useState<StageProp[]>(() => buildDefaultFreeProps());
   const [settings, setSettings] = useState<StudioSettings>(DEFAULT_SETTINGS);
-  const [activeTab, setActiveTab] = useState<StudioTab>('elenco');
-  const [selectedUid, setSelectedUid] = useState<string | null>(
-    initialScenes.current[0].puppets[0]?.uid || null
-  );
-  const [selectedKind, setSelectedKind] = useState<'puppet' | 'prop' | null>('puppet');
+  const [activeTab, setActiveTab] = useState<StudioTab>('roteiro');
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [selectedKind, setSelectedKind] = useState<'puppet' | 'prop' | null>(null);
   const [theaterMode, setTheaterMode] = useState(false);
 
   const [recState, setRecState] = useState<{
@@ -321,7 +195,16 @@ export default function App() {
     filename: '',
   });
 
-  // Keep audio engine synced
+  const validationIssues = useMemo(
+    () => validateEpisodeScript(activeEpisode),
+    [activeEpisode]
+  );
+  const epTotalDuration = useMemo(
+    () => getEpisodeTotalDuration(activeEpisode),
+    [activeEpisode]
+  );
+
+  // Sync audio settings
   useEffect(() => {
     soundEngine.setEnabled(settings.soundEnabled);
   }, [settings.soundEnabled]);
@@ -334,108 +217,72 @@ export default function App() {
     soundEngine.setVolume(settings.musicVolume);
   }, [settings.musicVolume]);
 
-  // Helper to snapshot current stage into scenes array before switching
-  const snapshotCurrentScene = useCallback(
-    (list: StorySceneSnapshot[], sceneId: string): StorySceneSnapshot[] =>
-      list.map((sc) =>
-        sc.id !== sceneId
-          ? sc
-          : {
-              ...sc,
-              backdrop: settings.backdrop,
-              curtainOpen: settings.curtainOpen,
-              puppets: puppets.map((p) => ({
-                uid: p.uid,
-                defId: p.defId,
-                label: p.label,
-                x: p.x,
-                y: p.y,
-                scale: p.scale,
-                flip: p.flip,
-                act: p.act,
-                speech: p.speech,
-                ropeDown: p.ropeDown,
-              })),
-              props: propsList.map((pr) => ({
-                uid: pr.uid,
-                defId: pr.defId,
-                label: pr.label,
-                x: pr.x,
-                y: pr.y,
-                scale: pr.scale,
-                ropeDown: pr.ropeDown,
-                flip: pr.flip,
-              })),
-            }
-      ),
-    [puppets, propsList, settings.backdrop, settings.curtainOpen]
-  );
+  const handleEpisodeProgress = useCallback((idx: number, scEl: number, totEl: number) => {
+    setEpSceneIndex(idx);
+    setEpSceneElapsed(scEl);
+    setEpTotalElapsed(totEl);
+  }, []);
 
-  const handleSelectScene = (targetId: string) => {
-    if (targetId === activeSceneId) return;
+  const handleEpisodeSceneChange = useCallback((idx: number) => {
+    setEpSceneIndex(idx);
+    setEpSceneElapsed(0);
+  }, []);
+
+  const handleEpisodeFinished = useCallback(() => {
+    setEpPlaying(false);
+    ariaVoice.cancel();
+    soundEngine.applause();
+    stageRef.current?.triggerConfetti();
+  }, []);
+
+  const handleSelectEpisode = (ep: EpisodeScript) => {
     soundEngine.unlock();
-    const updated = snapshotCurrentScene(scenes, activeSceneId);
-    const nextScene = updated.find((s) => s.id === targetId);
-    if (!nextScene) return;
-
-    setScenes(updated);
-    setActiveSceneId(targetId);
-    setSettings((prev) => ({
-      ...prev,
-      backdrop: nextScene.backdrop,
-      curtainOpen: nextScene.curtainOpen,
-    }));
-    const newPuppets = nextScene.puppets.map((p) =>
-      createStagePuppet(p.defId, { ...p, startRaised: true })
-    );
-    const newProps = nextScene.props.map((pr) =>
-      createStageProp(pr.defId, { ...pr, startRaised: true })
-    );
-    setPuppets(newPuppets);
-    setPropsList(newProps);
-    setSelectedUid(newPuppets[0]?.uid || newProps[0]?.uid || null);
-    setSelectedKind(newPuppets[0] ? 'puppet' : newProps[0] ? 'prop' : null);
-    soundEngine.whoosh(true);
+    ariaVoice.cancel();
+    setActiveEpisode(ep);
+    setEpSceneIndex(0);
+    setEpSceneElapsed(0);
+    setEpTotalElapsed(0);
+    setEpPlaying(true);
   };
 
-  const handleAddScene = () => {
+  const handleRandomEpisode = () => {
     soundEngine.unlock();
-    const updated = snapshotCurrentScene(scenes, activeSceneId);
-    const idx = updated.length + 1;
-    const newId = `cena-${Date.now()}`;
-    const newScene: StorySceneSnapshot = {
-      id: newId,
-      title: `Cena ${idx}`,
-      backdrop: settings.backdrop,
-      curtainOpen: 1,
-      puppets: puppets.map((p) => ({
-        uid: nextUid('puppet'),
-        defId: p.defId,
-        label: p.label,
-        x: p.x,
-        y: p.y,
-        scale: p.scale,
-        flip: p.flip,
-        act: p.act,
-        speech: '',
-        ropeDown: true,
-      })),
-      props: propsList.map((pr) => ({
-        uid: nextUid('prop'),
-        defId: pr.defId,
-        label: pr.label,
-        x: pr.x,
-        y: pr.y,
-        scale: pr.scale,
-        ropeDown: true,
-        flip: pr.flip,
-      })),
-    };
-    setScenes([...updated, newScene]);
-    setActiveSceneId(newId);
-    setPuppets(newScene.puppets.map((p) => createStagePuppet(p.defId, { ...p, startRaised: true })));
-    setPropsList(newScene.props.map((pr) => createStageProp(pr.defId, { ...pr, startRaised: true })));
-    soundEngine.pluck(620, 0.24);
+    const randomEp = generateRandomEpisode();
+    setEpisodeLibrary((prev) => [randomEp, ...prev.slice(0, 7)]);
+    handleSelectEpisode(randomEp);
+    soundEngine.pluck(640, 0.25);
+  };
+
+  const handleApplyCustomJson = (jsonText: string): string | null => {
+    try {
+      const parsed = JSON.parse(jsonText) as EpisodeScript;
+      if (!parsed || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
+        return 'O roteiro precisa ter uma lista "scenes" com pelo menos 1 cena.';
+      }
+      const ep: EpisodeScript = {
+        id: parsed.id || `custom-${Date.now()}`,
+        title: parsed.title || 'Episódio Personalizado',
+        subtitle: parsed.subtitle || 'Carregado pelo editor de roteiro',
+        castSummary: Array.isArray(parsed.castSummary) ? parsed.castSummary : [],
+        scenes: parsed.scenes,
+      };
+      handleSelectEpisode(ep);
+      setMode('episodio');
+      return null;
+    } catch (e) {
+      return `JSON inválido: ${(e as Error).message}`;
+    }
+  };
+
+  const handleSwitchMode = (nextMode: StudioMode) => {
+    soundEngine.unlock();
+    setMode(nextMode);
+    if (nextMode === 'livre') {
+      ariaVoice.cancel();
+      if (activeTab === 'roteiro') setActiveTab('elenco');
+    } else {
+      setActiveTab('roteiro');
+    }
   };
 
   const handleSelectItem = useCallback((uid: string, kind: 'puppet' | 'prop') => {
@@ -451,13 +298,13 @@ export default function App() {
     const newPuppet = createStagePuppet(id, {
       label: existingCount > 0 ? `${def.name} ${existingCount + 1}` : def.name,
       x: xSlot,
-      y: 0.68,
       ropeDown: true,
       startRaised: true,
     });
     setPuppets((prev) => [...prev, newPuppet]);
     setSelectedUid(newPuppet.uid);
     setSelectedKind('puppet');
+    setMode('livre');
     soundEngine.whoosh(true);
   };
 
@@ -476,9 +323,7 @@ export default function App() {
 
   const handleUpdatePuppet = (uid: string, patch: Partial<StagePuppet>) => {
     soundEngine.unlock();
-    if (patch.ropeDown !== undefined) {
-      soundEngine.whoosh(patch.ropeDown);
-    }
+    if (patch.ropeDown !== undefined) soundEngine.whoosh(patch.ropeDown);
     setPuppets((prev) => prev.map((p) => (p.uid === uid ? { ...p, ...patch } : p)));
   };
 
@@ -511,6 +356,7 @@ export default function App() {
     setPropsList((prev) => [...prev, newProp]);
     setSelectedUid(newProp.uid);
     setSelectedKind('prop');
+    setMode('livre');
     soundEngine.whoosh(true);
   };
 
@@ -529,9 +375,7 @@ export default function App() {
 
   const handleUpdateProp = (uid: string, patch: Partial<StageProp>) => {
     soundEngine.unlock();
-    if (patch.ropeDown !== undefined) {
-      soundEngine.whoosh(patch.ropeDown);
-    }
+    if (patch.ropeDown !== undefined) soundEngine.whoosh(patch.ropeDown);
     setPropsList((prev) => prev.map((p) => (p.uid === uid ? { ...p, ...patch } : p)));
   };
 
@@ -560,8 +404,7 @@ export default function App() {
 
   const handleResetCast = () => {
     soundEngine.unlock();
-    const s0 = createInitialScenes()[0];
-    const nextP = s0.puppets.map((p) => createStagePuppet(p.defId, { ...p, startRaised: true }));
+    const nextP = buildDefaultFreeCast();
     setPuppets(nextP);
     setSelectedUid(nextP[0]?.uid || null);
     setSelectedKind('puppet');
@@ -604,8 +447,9 @@ export default function App() {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        setSettings((prev) => ({ ...prev, playing: !prev.playing }));
-      } else if (e.code === 'KeyC') {
+        if (mode === 'episodio') setEpPlaying((p) => !p);
+        else setSettings((prev) => ({ ...prev, playing: !prev.playing }));
+      } else if (e.code === 'KeyC' && mode === 'livre') {
         setSettings((prev) => {
           const nextOpen = prev.curtainOpen > 0.5 ? 0 : 1;
           soundEngine.whoosh(nextOpen === 1);
@@ -617,62 +461,59 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [theaterMode]);
+  }, [theaterMode, mode]);
 
   const formatTimer = (sec: number) => {
     const s = Math.max(0, Math.floor(sec));
-    const mm = Math.floor(s / 60);
-    const ss = String(s % 60).padStart(2, '0');
-    return `${mm}:${ss}`;
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
 
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#FAF6EE] text-[#1E1B2E]">
-      {/* Top Studio Bar: 3 clean zones */}
-      <header className="h-14 shrink-0 px-4 lg:px-6 bg-white border-b border-[#E5DEC9] flex items-center justify-between gap-8">
+      {/* Top Studio Bar */}
+      <header className="h-14 shrink-0 px-4 lg:px-6 bg-white border-b border-[#E5DEC9] flex items-center justify-between gap-4">
         <span className="font-display text-lg lg:text-xl font-bold tracking-tight text-[#1E1B2E] whitespace-nowrap shrink-0">
           Estúdio Papelino
         </span>
 
-        {/* Storyboard Scene Switcher */}
+        {/* Mode Switcher */}
         <nav
-          aria-label="Cenas da história"
-          className="flex items-center gap-1 p-1 bg-[#FAF7F0] border border-[#ECE6D5] rounded-xl overflow-x-auto max-w-[44vw] sm:max-w-none"
+          aria-label="Modo do estúdio"
+          className="flex items-center gap-1 p-1 bg-[#FAF7F0] border border-[#ECE6D5] rounded-xl shrink-0"
         >
-          {scenes.map((sc) => {
-            const active = sc.id === activeSceneId;
-            return (
-              <button
-                key={sc.id}
-                type="button"
-                onClick={() => handleSelectScene(sc.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
-                    : 'text-[#645D75] hover:text-[#1E1B2E]'
-                }`}
-              >
-                {sc.title}
-              </button>
-            );
-          })}
           <button
             type="button"
-            onClick={handleAddScene}
-            title="Adicionar nova cena à história"
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-[#0D9488] hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => handleSwitchMode('episodio')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'episodio'
+                ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
+                : 'text-[#645D75] hover:text-[#1E1B2E]'
+            }`}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Nova Cena</span>
+            <Clapperboard className="w-3.5 h-3.5 text-[#E11D48]" />
+            <span>Episódio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSwitchMode('livre')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'livre'
+                ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
+                : 'text-[#645D75] hover:text-[#1E1B2E]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 text-[#0D9488]" />
+            <span>Palco Livre</span>
           </button>
         </nav>
 
         {/* Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleToggleRecording}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               recState.recording
                 ? 'bg-[#1E1B2E] text-white hover:bg-[#332E4A]'
                 : 'bg-[#E11D48] text-white hover:bg-[#BE123C]'
@@ -686,7 +527,7 @@ export default function App() {
             ) : (
               <>
                 <Video className="w-3.5 h-3.5" />
-                <span>Gravar História</span>
+                <span>{settings.recordingFhd ? 'Gravar 1080p' : 'Gravar Vídeo'}</span>
               </>
             )}
           </button>
@@ -695,16 +536,16 @@ export default function App() {
 
       {/* Main Studio Workspace */}
       <main className="flex-1 min-h-0 p-3 lg:p-5 flex flex-col lg:flex-row gap-4 lg:gap-5 max-w-[1600px] w-full mx-auto">
-        {/* Left / Center: 16:9 2D Paper Cutout Stage + Transport */}
+        {/* Left / Center: 16:9 2D Stage + Timeline/Transport */}
         <section className="flex-1 min-w-0 flex flex-col justify-center gap-3">
-          {/* 16:9 Paper Cutout Stage Frame */}
           <div
             className={`relative w-full aspect-video bg-[#1E1B2E] rounded-2xl p-1.5 shadow-md border border-[#D8CEBA] ${
-              theaterMode ? 'max-h-[82vh] mx-auto' : ''
+              theaterMode ? 'max-h-[80vh] mx-auto' : ''
             }`}
           >
             <StageCanvas
               ref={stageRef}
+              mode={mode}
               puppets={puppets}
               propsList={propsList}
               settings={settings}
@@ -715,90 +556,141 @@ export default function App() {
                 setSettings((prev) => ({ ...prev, curtainOpen: open }))
               }
               onRecordingStateChange={handleRecordingStateChange}
+              episode={activeEpisode}
+              episodeSceneIndex={epSceneIndex}
+              episodePlaying={epPlaying}
+              rehearsalMode={rehearsalMode}
+              onEpisodeProgress={handleEpisodeProgress}
+              onEpisodeSceneChange={handleEpisodeSceneChange}
+              onEpisodeFinished={handleEpisodeFinished}
             />
           </div>
 
-          {/* Stage Transport Controls */}
-          <div className="bg-white border border-[#E5DEC9] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleUpdateSettings({ playing: !settings.playing })}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
-              >
-                {settings.playing ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5" />
-                    <span>Pausar</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Animar</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSetAllRopes(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
-              >
-                <ArrowDownToLine className="w-3.5 h-3.5 text-[#0D9488]" />
-                <span>Descer na corda</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSetAllRopes(false)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
-              >
-                <ArrowUpFromLine className="w-3.5 h-3.5 text-[#D97706]" />
-                <span>Subir todos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const nextOpen = settings.curtainOpen > 0.5 ? 0 : 1;
-                  soundEngine.whoosh(nextOpen === 1);
-                  handleUpdateSettings({ curtainOpen: nextOpen });
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
-              >
-                <Theater className="w-3.5 h-3.5 text-[#E11D48]" />
-                <span>{settings.curtainOpen > 0.5 ? 'Fechar cortina' : 'Abrir cortina'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.unlock();
-                  soundEngine.applause();
-                  stageRef.current?.triggerConfetti();
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
-                <span>Confete</span>
-              </button>
+          {mode === 'episodio' ? (
+            <EpisodeBar
+              episode={activeEpisode}
+              sceneIndex={epSceneIndex}
+              sceneElapsed={epSceneElapsed}
+              totalElapsed={epTotalElapsed}
+              totalDuration={epTotalDuration}
+              playing={epPlaying}
+              rehearsalMode={rehearsalMode}
+              recording={recState.recording}
+              validationIssues={validationIssues}
+              onTogglePlay={() => {
+                soundEngine.unlock();
+                setEpPlaying((p) => !p);
+              }}
+              onPrevScene={() => {
+                soundEngine.unlock();
+                stageRef.current?.seekToScene(Math.max(0, epSceneIndex - 1));
+              }}
+              onNextScene={() => {
+                soundEngine.unlock();
+                stageRef.current?.seekToScene(Math.min(activeEpisode.scenes.length - 1, epSceneIndex + 1));
+              }}
+              onJumpToScene={(idx) => {
+                soundEngine.unlock();
+                stageRef.current?.seekToScene(idx);
+              }}
+              onToggleRehearsal={() => {
+                soundEngine.unlock();
+                setRehearsalMode((r) => !r);
+              }}
+              onOpenScriptTab={() => {
+                setTheaterMode(false);
+                setActiveTab('roteiro');
+              }}
+            />
+          ) : (
+            <div className="bg-white border border-[#E5DEC9] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleUpdateSettings({ playing: !settings.playing })}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                >
+                  {settings.playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{settings.playing ? 'Pausar' : 'Animar'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetAllRopes(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                >
+                  <ArrowDownToLine className="w-3.5 h-3.5 text-[#0D9488]" />
+                  <span>Descer todos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetAllRopes(false)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                >
+                  <ArrowUpFromLine className="w-3.5 h-3.5 text-[#D97706]" />
+                  <span>Subir todos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextOpen = settings.curtainOpen > 0.5 ? 0 : 1;
+                    soundEngine.whoosh(nextOpen === 1);
+                    handleUpdateSettings({ curtainOpen: nextOpen });
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                >
+                  <Theater className="w-3.5 h-3.5 text-[#E11D48]" />
+                  <span>{settings.curtainOpen > 0.5 ? 'Fechar cortina' : 'Abrir cortina'}</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.unlock();
+                    soundEngine.applause();
+                    stageRef.current?.triggerConfetti();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <span>Confete</span>
+                </button>
+              </div>
             </div>
+          )}
 
-            <div className="flex items-center gap-1.5">
+          {/* Secondary Utility Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#645D75]">
+            <span>
+              {mode === 'episodio'
+                ? `${activeEpisode.title} · Use Ensaio 2× para revisar movimentos sem gastar voz`
+                : 'Arraste mãos e pés para articular · arraste boneco ou objeto para mover · clique para puxar a corda'}
+            </span>
+
+            <div className="flex items-center gap-2">
+              {recState.videoUrl && (
+                <a
+                  href={recState.videoUrl}
+                  download={recState.filename}
+                  className="inline-flex items-center gap-1.5 font-bold text-[#0D9488] hover:underline"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Baixar vídeo ({formatTimer(recState.elapsed)})</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => stageRef.current?.capturePhoto()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 font-bold text-[#1E1B2E] hover:text-[#E11D48] cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5" />
-                <span>Foto PNG</span>
+                <span>PNG</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => handleUpdateSettings({ soundEnabled: !settings.soundEnabled })}
                 title={settings.soundEnabled ? 'Desligar som' : 'Ligar som'}
-                className="p-2 rounded-lg bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-white border border-transparent hover:border-[#E5DEC9] cursor-pointer"
               >
                 {settings.soundEnabled ? (
                   <Volume2 className="w-3.5 h-3.5 text-[#0D9488]" />
@@ -806,37 +698,15 @@ export default function App() {
                   <VolumeX className="w-3.5 h-3.5 text-[#645D75]" />
                 )}
               </button>
-
               <button
                 type="button"
                 onClick={() => setTheaterMode((v) => !v)}
                 title={theaterMode ? 'Mostrar painel lateral' : 'Expandir palco'}
-                className="p-2 rounded-lg bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-white border border-transparent hover:border-[#E5DEC9] cursor-pointer"
               >
-                {theaterMode ? (
-                  <Minimize2 className="w-3.5 h-3.5" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" />
-                )}
+                {theaterMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               </button>
             </div>
-          </div>
-
-          {/* Unboxed helper instruction line + recorded video download bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#645D75]">
-            <span>
-              Arraste mãos e pés para articular · arraste o boneco ou objeto para mover · clique para puxar a corda
-            </span>
-            {recState.videoUrl && (
-              <a
-                href={recState.videoUrl}
-                download={recState.filename}
-                className="inline-flex items-center gap-1.5 font-bold text-[#0D9488] hover:underline"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Baixar vídeo gravado ({formatTimer(recState.elapsed)})</span>
-              </a>
-            )}
           </div>
         </section>
 
@@ -862,6 +732,13 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             onSetAllRopes={handleSetAllRopes}
             onResetCast={handleResetCast}
+            episodeLibrary={episodeLibrary}
+            activeEpisode={activeEpisode}
+            validationIssues={validationIssues}
+            onSelectEpisode={handleSelectEpisode}
+            onRandomEpisode={handleRandomEpisode}
+            onApplyCustomJson={handleApplyCustomJson}
+            onSwitchToEpisodeMode={() => setMode('episodio')}
           />
         )}
       </main>

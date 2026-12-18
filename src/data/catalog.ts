@@ -1,4 +1,65 @@
-import { ActId, BackdropDef, PropDef, PuppetDef, StudioSettings } from '../types/studio';
+import {
+  ActDef,
+  ActId,
+  BackdropDef,
+  BackdropId,
+  EmotionId,
+  FloorDef,
+  FloorId,
+  LightingId,
+  PropDef,
+  PuppetDef,
+  StageDepth,
+  StageMark,
+  StudioSettings,
+} from '../types/studio';
+
+export const STAGE_MARKS: Record<StageMark, number> = {
+  'coxia-esquerda': -0.09,
+  esquerda: 0.18,
+  'centro-esquerda': 0.34,
+  centro: 0.5,
+  'centro-direita': 0.66,
+  direita: 0.82,
+  'coxia-direita': 1.09,
+};
+
+export const DEPTH_PRESETS: Record<StageDepth, { y: number; scale: number; zBase: number; label: string }> = {
+  fundo: { y: 0.63, scale: 0.82, zBase: 10, label: 'Fundo' },
+  meio: { y: 0.69, scale: 1.0, zBase: 30, label: 'Meio' },
+  frente: { y: 0.74, scale: 1.12, zBase: 50, label: 'Frente' },
+};
+
+export const EMOTIONS: Array<{ id: EmotionId; label: string }> = [
+  { id: 'neutro', label: 'Normal' },
+  { id: 'feliz', label: 'Feliz' },
+  { id: 'rindo', label: 'Rindo' },
+  { id: 'surpreso', label: 'Surpreso' },
+  { id: 'apaixonado', label: 'Apaixonado' },
+  { id: 'sonolento', label: 'Sonolento' },
+  { id: 'travesso', label: 'Travesso' },
+  { id: 'tonto', label: 'Tonto' },
+];
+
+export const LIGHTINGS: Array<{ id: LightingId; label: string; desc: string }> = [
+  { id: 'dia', label: 'Dia', desc: 'Luz vibrante e alegre' },
+  { id: 'entardecer', label: 'Entardecer', desc: 'Tom dourado e quente' },
+  { id: 'noite', label: 'Noite', desc: 'Azul aconchegante de dormir' },
+  { id: 'holofote', label: 'Holofote', desc: 'Foco de teatro no protagonista' },
+];
+
+export const FLOORS: FloorDef[] = [
+  { id: 'padrao', name: 'Padrão do Cenário', topColor: '#4ADE80', bottomColor: '#16A34A', accentColor: '#22C55E' },
+  { id: 'grama', name: 'Grama', topColor: '#4ADE80', bottomColor: '#15803D', accentColor: '#86EFAC' },
+  { id: 'areia', name: 'Areia', topColor: '#FDE68A', bottomColor: '#D97706', accentColor: '#FEF3C7' },
+  { id: 'neve', name: 'Neve', topColor: '#F8FAFC', bottomColor: '#CBD5E1', accentColor: '#E0F2FE' },
+  { id: 'tabuas', name: 'Tábuas do Palco', topColor: '#C28551', bottomColor: '#7C4D27', accentColor: '#A1683A' },
+  { id: 'agua', name: 'Água', topColor: '#38BDF8', bottomColor: '#0369A1', accentColor: '#BAE6FD' },
+  { id: 'nuvem', name: 'Nuvem', topColor: '#FFFFFF', bottomColor: '#CBD5E1', accentColor: '#E0F2FE' },
+  { id: 'pedra', name: 'Pedra Real', topColor: '#CBD5E1', bottomColor: '#64748B', accentColor: '#E2E8F0' },
+  { id: 'picadeiro', name: 'Picadeiro', topColor: '#FBBF24', bottomColor: '#B45309', accentColor: '#E11D48' },
+  { id: 'rua', name: 'Rua de Papel', topColor: '#94A3B8', bottomColor: '#475569', accentColor: '#FACC15' },
+];
 
 export const PUPPET_CATALOG: PuppetDef[] = [
   {
@@ -8,6 +69,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'danca',
     baseScale: 0.98,
     subtitle: 'Losangos coloridos e chapéu com guizos',
+    signatureActs: ['cambalhota'],
     pal: {
       main: '#E63C5A',
       alt: '#2EC4B6',
@@ -25,6 +87,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'piao',
     baseScale: 0.95,
     subtitle: 'Tutu de papel rendado e sapatilhas',
+    signatureActs: ['plie', 'arabesque'],
     pal: {
       main: '#FF8FC8',
       alt: '#FFF1F7',
@@ -42,6 +105,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'marcha',
     baseScale: 1.0,
     subtitle: 'Visor luminoso e botões coloridos',
+    signatureActs: ['cabeca_360'],
     pal: {
       main: '#8FA8C8',
       alt: '#5F7794',
@@ -59,6 +123,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'aceno',
     baseScale: 0.93,
     subtitle: 'Olhos brilhantes e rabinho articulado',
+    signatureActs: ['espreguicar'],
     pal: {
       main: '#3A2F47',
       alt: '#2A2136',
@@ -76,6 +141,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'reverencia',
     baseScale: 1.02,
     subtitle: 'Coroa dourada e manto real',
+    signatureActs: ['coroa_cai'],
     pal: {
       main: '#7C1F4F',
       alt: '#C8214A',
@@ -93,6 +159,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'marcha',
     baseScale: 0.99,
     subtitle: 'Bandana de bolinhas e gancho dourado',
+    signatureActs: ['remar', 'rir_barriga'],
     pal: {
       main: '#C8214A',
       alt: '#FFF8EC',
@@ -110,6 +177,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'piao',
     baseScale: 0.96,
     subtitle: 'Chapéu pontudo cheio de estrelas',
+    signatureActs: ['voar_vassoura'],
     pal: {
       main: '#6B3FA0',
       alt: '#2A1240',
@@ -127,6 +195,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'salto',
     baseScale: 1.0,
     subtitle: 'Asinhas de papel e escamas verdes',
+    signatureActs: ['soprar_coracao', 'voo_curto'],
     pal: {
       main: '#2FA06A',
       alt: '#1F7A52',
@@ -144,6 +213,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'marcha',
     baseScale: 1.0,
     subtitle: 'Capacete espacial e mochila a jato',
+    signatureActs: ['gravidade_zero'],
     pal: {
       main: '#F2F4F8',
       alt: '#C3D0E0',
@@ -161,6 +231,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'danca',
     baseScale: 0.97,
     subtitle: 'Gravatinha azul e estrelinhas ao redor',
+    signatureActs: ['atravessar_fade'],
     pal: {
       main: '#F4F0FF',
       alt: '#D8CFF0',
@@ -178,6 +249,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'piao',
     baseScale: 0.96,
     subtitle: 'Cauda de escamas e estrela do mar',
+    signatureActs: ['nadar'],
     pal: {
       main: '#2EC4B6',
       alt: '#7FE3D8',
@@ -195,6 +267,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'salto',
     baseScale: 0.94,
     subtitle: 'Orelhões macios e cenoura crocante',
+    signatureActs: ['cavar'],
     pal: {
       main: '#FFF1F7',
       alt: '#FFD0E2',
@@ -212,6 +285,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'danca',
     baseScale: 0.99,
     subtitle: 'Nariz vermelho, gola plissada e pompons',
+    signatureActs: ['tropecar', 'malabares'],
     pal: {
       main: '#FFB020',
       alt: '#2EC4B6',
@@ -229,6 +303,7 @@ export const PUPPET_CATALOG: PuppetDef[] = [
     defaultAct: 'reverencia',
     baseScale: 1.0,
     subtitle: 'Cartola, cachecol listrado e cenoura',
+    signatureActs: ['tremer_frio', 'derreter'],
     pal: {
       main: '#F7FBFF',
       alt: '#DCEAF5',
@@ -242,83 +317,271 @@ export const PUPPET_CATALOG: PuppetDef[] = [
 ];
 
 export const PROP_CATALOG: PropDef[] = [
+  // Céu
   { id: 'sol', name: 'Sol Sorridente', dot: '#F59E0B', defaultY: 0.22, baseScale: 1.0, category: 'ceu' },
   { id: 'nuvem', name: 'Nuvem Fofinha', dot: '#38BDF8', defaultY: 0.24, baseScale: 1.05, category: 'ceu' },
   { id: 'lua', name: 'Lua Minguante', dot: '#FBBF24', defaultY: 0.23, baseScale: 0.95, category: 'ceu' },
   { id: 'estrela', name: 'Estrela Dourada', dot: '#EAB308', defaultY: 0.28, baseScale: 0.92, category: 'ceu' },
   { id: 'arcoiris', name: 'Arco-Íris', dot: '#EC4899', defaultY: 0.26, baseScale: 1.15, category: 'ceu' },
-  { id: 'arvore', name: 'Árvore de Papel', dot: '#16A34A', defaultY: 0.56, baseScale: 1.15, category: 'cenario' },
-  { id: 'castelo', name: 'Castelo Encantado', dot: '#8B5CF6', defaultY: 0.52, baseScale: 1.15, category: 'cenario' },
+  // Magia / festa
   { id: 'balao', name: 'Balão Colorido', dot: '#EF4444', defaultY: 0.34, baseScale: 0.95, category: 'magia' },
-  { id: 'presente', name: 'Caixa Surpresa', dot: '#F43F5E', defaultY: 0.64, baseScale: 0.92, category: 'magia' },
+  { id: 'presente', name: 'Caixa Surpresa', dot: '#F43F5E', defaultY: 0.67, baseScale: 0.92, category: 'magia' },
   { id: 'foguete', name: 'Foguete de Papel', dot: '#0EA5E9', defaultY: 0.36, baseScale: 0.98, category: 'magia' },
   { id: 'coroa', name: 'Coroa Real', dot: '#D97706', defaultY: 0.35, baseScale: 0.9, category: 'magia' },
-  { id: 'livro', name: 'Livro Mágico', dot: '#14B8A6', defaultY: 0.56, baseScale: 0.95, category: 'cenario' },
-  { id: 'maca', name: 'Maçã Vermelha', dot: '#DC2626', defaultY: 0.60, baseScale: 0.85, category: 'cenario' },
   { id: 'raio', name: 'Brilho Pop!', dot: '#F59E0B', defaultY: 0.32, baseScale: 0.95, category: 'magia' },
+  { id: 'caldeirao', name: 'Caldeirão Mágico', dot: '#7C3AED', defaultY: 0.68, baseScale: 0.96, category: 'magia' },
+  // Interativos
+  { id: 'guardachuva', name: 'Guarda-Chuva', dot: '#F43F5E', defaultY: 0.38, baseScale: 0.95, category: 'interativo' },
+  { id: 'balao_mao', name: 'Balão na Cordinha', dot: '#EC4899', defaultY: 0.42, baseScale: 0.9, category: 'interativo' },
+  { id: 'varinha', name: 'Varinha Mágica', dot: '#A855F7', defaultY: 0.46, baseScale: 0.9, category: 'interativo' },
+  { id: 'espada', name: 'Espada do Pirata', dot: '#64748B', defaultY: 0.48, baseScale: 0.9, category: 'interativo' },
+  { id: 'mapa', name: 'Mapa do Tesouro', dot: '#D97706', defaultY: 0.44, baseScale: 1.05, category: 'interativo' },
+  { id: 'microfone', name: 'Microfone de Palco', dot: '#475569', defaultY: 0.62, baseScale: 0.95, category: 'interativo' },
+  { id: 'livro_gigante', name: 'Livro Gigante', dot: '#0D9488', defaultY: 0.58, baseScale: 1.15, category: 'interativo' },
+  { id: 'telefone', name: 'Telefone de Lata', dot: '#0284C7', defaultY: 0.52, baseScale: 0.95, category: 'interativo' },
+  { id: 'binoculo', name: 'Binóculo', dot: '#334155', defaultY: 0.45, baseScale: 0.9, category: 'interativo' },
+  { id: 'lanterna', name: 'Lanterna Acesa', dot: '#FACC15', defaultY: 0.48, baseScale: 0.95, category: 'interativo' },
+  { id: 'bau', name: 'Baú do Tesouro', dot: '#B45309', defaultY: 0.68, baseScale: 1.05, category: 'interativo' },
+  // Cenário
+  { id: 'arvore', name: 'Árvore de Papel', dot: '#16A34A', defaultY: 0.58, baseScale: 1.15, category: 'cenario' },
+  { id: 'castelo', name: 'Castelo Encantado', dot: '#8B5CF6', defaultY: 0.54, baseScale: 1.15, category: 'cenario' },
+  { id: 'livro', name: 'Livro Mágico', dot: '#14B8A6', defaultY: 0.56, baseScale: 0.95, category: 'cenario' },
+  { id: 'maca', name: 'Maçã Vermelha', dot: '#DC2626', defaultY: 0.62, baseScale: 0.85, category: 'cenario' },
+  { id: 'porta', name: 'Porta Mágica', dot: '#92400E', defaultY: 0.58, baseScale: 1.1, category: 'cenario' },
+  { id: 'janela', name: 'Janela com Cortina', dot: '#38BDF8', defaultY: 0.36, baseScale: 1.05, category: 'cenario' },
+  { id: 'ponte', name: 'Ponte de Papel', dot: '#B45309', defaultY: 0.72, baseScale: 1.25, category: 'cenario' },
+  { id: 'escada', name: 'Escada Alta', dot: '#A16207', defaultY: 0.55, baseScale: 1.1, category: 'cenario' },
+  { id: 'gangorra', name: 'Gangorra', dot: '#F97316', defaultY: 0.72, baseScale: 1.2, category: 'cenario' },
+  { id: 'balanco', name: 'Balanço na Corda', dot: '#EA580C', defaultY: 0.52, baseScale: 1.05, category: 'cenario' },
+  { id: 'cerca', name: 'Cerca com Portão', dot: '#D97706', defaultY: 0.72, baseScale: 1.2, category: 'cenario' },
+  { id: 'placa', name: 'Placa de Madeira', dot: '#92400E', defaultY: 0.64, baseScale: 1.0, category: 'cenario' },
+  { id: 'tapete', name: 'Tapete Voador', dot: '#E11D48', defaultY: 0.62, baseScale: 1.1, category: 'cenario' },
+  { id: 'nuvem_chao', name: 'Nuvem-Chão', dot: '#BAE6FD', defaultY: 0.64, baseScale: 1.25, category: 'cenario' },
+  { id: 'trono', name: 'Trono Real', dot: '#F59E0B', defaultY: 0.62, baseScale: 1.12, category: 'cenario' },
 ];
 
 export const BACKDROPS: BackdropDef[] = [
   {
     id: 'bosque',
     name: 'Bosque Arco-Íris',
-    subtitle: 'Céu turquesa, colinas vibrantes e flores de papel',
+    subtitle: 'Colinas vibrantes, arco-íris e arbustos na frente',
     skyTop: '#26C6DA',
     skyBottom: '#FFF3B0',
     accentColor: '#FF4FA3',
     floorColor: '#4ADE80',
     floorEdge: '#16A34A',
+    defaultFloor: 'grama',
+    defaultAmbient: 'petalas',
+  },
+  {
+    id: 'praia',
+    name: 'Praia Solar',
+    subtitle: 'Areia dourada, mar azul e guarda-sol',
+    skyTop: '#0EA5E9',
+    skyBottom: '#FEF08A',
+    accentColor: '#F43F5E',
+    floorColor: '#FDE68A',
+    floorEdge: '#D97706',
+    defaultFloor: 'areia',
+    defaultAmbient: 'nenhum',
+  },
+  {
+    id: 'neve',
+    name: 'Neve e Inverno',
+    subtitle: 'Pinheiros nevados e flocos caindo do teto',
+    skyTop: '#60A5FA',
+    skyBottom: '#E0F2FE',
+    accentColor: '#38BDF8',
+    floorColor: '#F8FAFC',
+    floorEdge: '#CBD5E1',
+    defaultFloor: 'neve',
+    defaultAmbient: 'neve',
+  },
+  {
+    id: 'natal',
+    name: 'Noite de Natal',
+    subtitle: 'Árvore decorada, guirlandas e janela nevada',
+    skyTop: '#7F1D1D',
+    skyBottom: '#DC2626',
+    accentColor: '#FACC15',
+    floorColor: '#C28551',
+    floorEdge: '#7C4D27',
+    defaultFloor: 'tabuas',
+    defaultAmbient: 'neve',
+  },
+  {
+    id: 'fazenda',
+    name: 'Fazenda Alegre',
+    subtitle: 'Celeiro vermelho, cerca de madeira e sol',
+    skyTop: '#38BDF8',
+    skyBottom: '#FEF9C3',
+    accentColor: '#DC2626',
+    floorColor: '#84CC16',
+    floorEdge: '#15803D',
+    defaultFloor: 'grama',
+    defaultAmbient: 'folhas',
   },
   {
     id: 'reino',
     name: 'Reino Encantado',
-    subtitle: 'Céu coral-lavanda, castelo de torres e bandeirinhas',
+    subtitle: 'Castelo de torres e bandeirinhas reais',
     skyTop: '#8B5CF6',
     skyBottom: '#FDE68A',
     accentColor: '#F43F5E',
     floorColor: '#6EE7B7',
     floorEdge: '#059669',
+    defaultFloor: 'grama',
+    defaultAmbient: 'petalas',
+  },
+  {
+    id: 'castelo_interior',
+    name: 'Salão do Castelo',
+    subtitle: 'Janelas em arco, cortinas e tapete real',
+    skyTop: '#6D28D9',
+    skyBottom: '#A78BFA',
+    accentColor: '#FACC15',
+    floorColor: '#CBD5E1',
+    floorEdge: '#64748B',
+    defaultFloor: 'pedra',
+    defaultAmbient: 'nenhum',
   },
   {
     id: 'oceano',
     name: 'Fundo do Mar',
-    subtitle: 'Ondas em camadas, corais coloridos e bolhinhas',
+    subtitle: 'Algas na frente, corais e bolhas subindo',
     skyTop: '#0284C7',
     skyBottom: '#67E8F9',
     accentColor: '#FB7185',
     floorColor: '#FDE047',
     floorEdge: '#EAB308',
+    defaultFloor: 'areia',
+    defaultAmbient: 'bolhas',
   },
   {
     id: 'espaco',
     name: 'Espaço Divertido',
-    subtitle: 'Planetas recortados, anéis de Saturno e estrelas',
+    subtitle: 'Planeta gigante com anéis e estrelas piscando',
     skyTop: '#1E1B4B',
     skyBottom: '#4338CA',
     accentColor: '#38BDF8',
     floorColor: '#818CF8',
     floorEdge: '#4F46E5',
+    defaultFloor: 'pedra',
+    defaultAmbient: 'nenhum',
+  },
+  {
+    id: 'floresta_noite',
+    name: 'Floresta à Noite',
+    subtitle: 'Bosque de pinheiros, lua cheia e vagalumes',
+    skyTop: '#0F172A',
+    skyBottom: '#1E3A5F',
+    accentColor: '#FACC15',
+    floorColor: '#166534',
+    floorEdge: '#052E16',
+    defaultFloor: 'grama',
+    defaultAmbient: 'folhas',
   },
   {
     id: 'circo',
     name: 'Circo Alegre',
-    subtitle: 'Lona listrada coral e creme, bandeirolas e picadeiro',
+    subtitle: 'Lona listrada, bandeirolas e picadeiro',
     skyTop: '#F97316',
     skyBottom: '#FEF08A',
     accentColor: '#E11D48',
     floorColor: '#FBBF24',
     floorEdge: '#D97706',
+    defaultFloor: 'picadeiro',
+    defaultAmbient: 'nenhum',
+  },
+  {
+    id: 'cidade',
+    name: 'Cidadezinha de Papel',
+    subtitle: 'Casinhas coloridas em fila e rua animada',
+    skyTop: '#38BDF8',
+    skyBottom: '#E0F2FE',
+    accentColor: '#F43F5E',
+    floorColor: '#94A3B8',
+    floorEdge: '#475569',
+    defaultFloor: 'rua',
+    defaultAmbient: 'nenhum',
+  },
+  {
+    id: 'escola',
+    name: 'Sala de Aula',
+    subtitle: 'Lousa com ABC e 123, carteiras e bandeirolas',
+    skyTop: '#FDE68A',
+    skyBottom: '#FEF3C7',
+    accentColor: '#16A34A',
+    floorColor: '#C28551',
+    floorEdge: '#7C4D27',
+    defaultFloor: 'tabuas',
+    defaultAmbient: 'nenhum',
+  },
+  {
+    id: 'cozinha',
+    name: 'Cozinha Colorida',
+    subtitle: 'Fogão, janela florida e mesa aconchegante',
+    skyTop: '#FCA5A5',
+    skyBottom: '#FEF3C7',
+    accentColor: '#0D9488',
+    floorColor: '#FDE68A',
+    floorEdge: '#D97706',
+    defaultFloor: 'tabuas',
+    defaultAmbient: 'nenhum',
   },
 ];
 
-export const ACTS: Array<{ id: ActId; label: string; short: string }> = [
-  { id: 'danca', label: 'Dança maluca', short: 'Dançando' },
-  { id: 'salto', label: 'Saltos e pulos', short: 'Pulando' },
-  { id: 'aceno', label: 'Aceno para a turma', short: 'Acenando' },
-  { id: 'marcha', label: 'Marcha animada', short: 'Marchando' },
-  { id: 'piao', label: 'Pirueta feliz', short: 'Girando' },
-  { id: 'reverencia', label: 'Reverência final', short: 'Vênia' },
-  { id: 'idle', label: 'Paradinho', short: 'Parado' },
+export const ACTS: ActDef[] = [
+  // Generic
+  { id: 'idle', label: 'Idle vivo (respirando)', short: 'Vivo', group: 'geral' },
+  { id: 'danca', label: 'Dança maluca', short: 'Dançando', group: 'geral' },
+  { id: 'rodinha', label: 'Rodinha de dança', short: 'Rodinha', group: 'par' },
+  { id: 'fila_danca', label: 'Fila de dança', short: 'Fila', group: 'geral' },
+  { id: 'congelada', label: 'Dança congelada', short: 'Congelado', group: 'geral' },
+  { id: 'marcha', label: 'Marcha animada', short: 'Marchando', group: 'geral' },
+  { id: 'correr', label: 'Correr com poeirinha', short: 'Correndo', group: 'geral' },
+  { id: 'ponta_pe', label: 'Ponta do pé (espiando)', short: 'Espiando', group: 'geral' },
+  { id: 'salto', label: 'Saltos e pulos', short: 'Pulando', group: 'geral' },
+  { id: 'pular_alegria', label: 'Pular de alegria', short: 'Alegria', group: 'geral' },
+  { id: 'pular_corda', label: 'Pular corda', short: 'Corda', group: 'geral' },
+  { id: 'aceno', label: 'Aceno para a turma', short: 'Acenando', group: 'geral' },
+  { id: 'aceno_duplo', label: 'Aceno com os 2 braços', short: 'Chamando', group: 'geral' },
+  { id: 'piao', label: 'Pirueta feliz', short: 'Girando', group: 'geral' },
+  { id: 'tontura', label: 'Girar e cair tonto', short: 'Tonto', group: 'geral' },
+  { id: 'sentar', label: 'Sentar no chão', short: 'Sentado', group: 'geral' },
+  { id: 'deitar', label: 'Deitar (olhando o céu)', short: 'Deitado', group: 'geral' },
+  { id: 'dormir', label: 'Dormir (Zzz)', short: 'Dormindo', group: 'geral' },
+  { id: 'abracar', label: 'Abraçar amigo', short: 'Abraço', group: 'par' },
+  { id: 'dar_mao', label: 'Dar as mãos', short: 'Mãos dadas', group: 'par' },
+  { id: 'gangorra', label: 'Brincar na gangorra', short: 'Gangorra', group: 'par' },
+  { id: 'apontar', label: 'Apontar para objeto', short: 'Apontando', group: 'geral' },
+  { id: 'olhar_cima', label: 'Olhar para cima', short: 'Olha ↑', group: 'geral' },
+  { id: 'olhar_baixo', label: 'Olhar para baixo', short: 'Olha ↓', group: 'geral' },
+  { id: 'comemorar', label: 'Comemorar!', short: 'Viva!', group: 'geral' },
+  { id: 'surpresa', label: 'Surpresa!', short: 'Uau!', group: 'geral' },
+  { id: 'procurar', label: 'Procurar (esconde-esconde)', short: 'Procurando', group: 'geral' },
+  { id: 'bater_palma', label: 'Bater palma', short: 'Palmas', group: 'geral' },
+  { id: 'reverencia', label: 'Reverência final', short: 'Vênia', group: 'geral' },
+  // Signatures
+  { id: 'plie', label: 'Bailarina · Plié', short: 'Plié', group: 'assinatura', owner: 'bailarina' },
+  { id: 'arabesque', label: 'Bailarina · Arabesque', short: 'Arabesque', group: 'assinatura', owner: 'bailarina' },
+  { id: 'soprar_coracao', label: 'Dragão · Soprar coração', short: 'Sopro ♥', group: 'assinatura', owner: 'dragao' },
+  { id: 'voo_curto', label: 'Dragão · Voo curto', short: 'Voando', group: 'assinatura', owner: 'dragao' },
+  { id: 'cavar', label: 'Coelho · Cavar', short: 'Cavando', group: 'assinatura', owner: 'coelho' },
+  { id: 'remar', label: 'Pirata · Remar', short: 'Remando', group: 'assinatura', owner: 'pirata' },
+  { id: 'rir_barriga', label: 'Pirata · Rir com barriga', short: 'Rindo!', group: 'assinatura', owner: 'pirata' },
+  { id: 'gravidade_zero', label: 'Astronauta · Flutuar', short: 'Flutuando', group: 'assinatura', owner: 'astronauta' },
+  { id: 'nadar', label: 'Sereia · Nadar', short: 'Nadando', group: 'assinatura', owner: 'sereia' },
+  { id: 'cabeca_360', label: 'Robô · Cabeça 360°', short: 'Bip 360°', group: 'assinatura', owner: 'robo' },
+  { id: 'voar_vassoura', label: 'Bruxa · Vassoura', short: 'Vassoura', group: 'assinatura', owner: 'bruxa' },
+  { id: 'atravessar_fade', label: 'Fantasma · Sumir/voltar', short: 'Buu!', group: 'assinatura', owner: 'fantasma' },
+  { id: 'coroa_cai', label: 'Rei · Ajeitar coroa', short: 'Coroa!', group: 'assinatura', owner: 'rei' },
+  { id: 'espreguicar', label: 'Gato · Espreguiçar', short: 'Miau~', group: 'assinatura', owner: 'gato' },
+  { id: 'tropecar', label: 'Palhaço · Tropeçar', short: 'Ops!', group: 'assinatura', owner: 'palhaco' },
+  { id: 'malabares', label: 'Palhaço · Malabares', short: 'Malabares', group: 'assinatura', owner: 'palhaco' },
+  { id: 'tremer_frio', label: 'Neve · Tremer de frio', short: 'Brrr!', group: 'assinatura', owner: 'neve' },
+  { id: 'derreter', label: 'Neve · Derreter no sol', short: 'Derrete!', group: 'assinatura', owner: 'neve' },
+  { id: 'cambalhota', label: 'Arlequim · Cambalhota', short: 'Giro!', group: 'assinatura', owner: 'arlequim' },
 ];
 
 export const MUSIC_STYLES = [
@@ -328,7 +591,7 @@ export const MUSIC_STYLES = [
     wave: 'triangle' as OscillatorType,
     attack: 0.008,
     decay: 0.9,
-    gain: 0.36,
+    gain: 0.34,
     echo: 0.28,
     harmonic: 2,
     perc: true,
@@ -341,7 +604,7 @@ export const MUSIC_STYLES = [
     wave: 'square' as OscillatorType,
     attack: 0.004,
     decay: 0.26,
-    gain: 0.22,
+    gain: 0.2,
     echo: 0.16,
     harmonic: 0,
     perc: true,
@@ -354,7 +617,7 @@ export const MUSIC_STYLES = [
     wave: 'sine' as OscillatorType,
     attack: 0.012,
     decay: 1.1,
-    gain: 0.4,
+    gain: 0.38,
     echo: 0.34,
     harmonic: 3,
     perc: false,
@@ -367,7 +630,7 @@ export const MUSIC_STYLES = [
     wave: 'triangle' as OscillatorType,
     attack: 0.005,
     decay: 0.48,
-    gain: 0.34,
+    gain: 0.32,
     echo: 0.22,
     harmonic: 2,
     perc: true,
@@ -380,7 +643,7 @@ export const MUSIC_STYLES = [
     wave: 'sine' as OscillatorType,
     attack: 0.06,
     decay: 1.9,
-    gain: 0.38,
+    gain: 0.36,
     echo: 0.42,
     harmonic: 0,
     perc: false,
@@ -393,6 +656,9 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   playing: true,
   speed: 1,
   backdrop: 'bosque',
+  floor: 'padrao',
+  lighting: 'dia',
+  spotlightTargetUid: null,
   curtainOpen: 1,
   curtainColor: '#E11D48',
   showCurtains: true,
@@ -407,8 +673,10 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   paperShadow: 1,
   ropeThickness: 1,
   soundEnabled: true,
+  ariaVoiceEnabled: true,
   musicStyle: 0,
-  musicVolume: 0.55,
+  musicVolume: 0.45,
+  recordingFhd: true,
 };
 
 export const PUPPET_BY_ID: Record<string, PuppetDef> = Object.fromEntries(
@@ -419,6 +687,20 @@ export const PROP_BY_ID: Record<string, PropDef> = Object.fromEntries(
   PROP_CATALOG.map((p) => [p.id, p])
 );
 
-export const BACKDROP_BY_ID: Record<string, BackdropDef> = Object.fromEntries(
+export const BACKDROP_BY_ID: Record<BackdropId, BackdropDef> = Object.fromEntries(
   BACKDROPS.map((b) => [b.id, b])
-);
+) as Record<BackdropId, BackdropDef>;
+
+export const FLOOR_BY_ID: Record<FloorId, FloorDef> = Object.fromEntries(
+  FLOORS.map((f) => [f.id, f])
+) as Record<FloorId, FloorDef>;
+
+export const ACT_BY_ID: Record<ActId, ActDef> = Object.fromEntries(
+  ACTS.map((a) => [a.id, a])
+) as Record<ActId, ActDef>;
+
+export function resolveMarkX(mark?: StageMark, x?: number, fallback = 0.5): number {
+  if (typeof x === 'number' && Number.isFinite(x)) return x;
+  if (mark && mark in STAGE_MARKS) return STAGE_MARKS[mark];
+  return fallback;
+}

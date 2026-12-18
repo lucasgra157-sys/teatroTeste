@@ -1,5 +1,5 @@
 import { PUPPET_BY_ID } from '../data/catalog';
-import { ActId, LimbState, PuppetId, PuppetPalette, StagePuppet, StudioSettings } from '../types/studio';
+import { ActId, EmotionId, HeldPropId, LimbState, PuppetId, PuppetPalette, StagePuppet, StudioSettings } from '../types/studio';
 import { drawBrassBrad, drawCraftRope, drawCutoutShape } from './paperTextures';
 
 export interface PuppetHitTargets {
@@ -41,6 +41,15 @@ export interface PoseSample {
   spinScaleX: number;
   land: boolean;
   bow: boolean;
+  bodyRot: number;
+  squashY: number;
+  alphaFactor: number;
+  broom: boolean;
+  dizzy: boolean;
+  juggle: boolean;
+  heartBreath: number; // 0..1 progress
+  crownDrop: number; // y offset for coroa_cai
+  jumpRope: boolean;
 }
 
 export function poseForAct(act: ActId, t: number): PoseSample {
@@ -56,95 +65,524 @@ export function poseForAct(act: ActId, t: number): PoseSample {
     spinScaleX: 1,
     land: false,
     bow: false,
+    bodyRot: 0,
+    squashY: 1,
+    alphaFactor: 1,
+    broom: false,
+    dizzy: false,
+    juggle: false,
+    heartBreath: 0,
+    crownDrop: 0,
+    jumpRope: false,
   };
   const s = Math.sin(t * 2.3);
   const c = Math.cos(t * 2.3);
 
-  if (act === 'danca') {
-    o.aL = [1.35 + 1.05 * s, 0.55 + 0.45 * c];
-    o.aR = [1.35 - 1.05 * s, 0.55 - 0.45 * c];
-    o.lL = [0.32 + 0.38 * s, 0.25 + 0.26 * Math.max(0, -s)];
-    o.lR = [0.32 - 0.38 * s, 0.25 + 0.26 * Math.max(0, s)];
-    o.head = -0.14 * s;
-    o.twist = 0.09 * s;
-    o.bob = -10 * Math.abs(s);
-  } else if (act === 'marcha') {
-    const m = Math.sin(t * 3.1);
-    o.aL = [0.28 - 0.42 * m, 0.55];
-    o.aR = [0.28 + 0.42 * m, 0.55];
-    o.lL = [0.08 + 0.36 * m, 0.12 + 0.48 * Math.max(0, m)];
-    o.lR = [0.08 - 0.36 * m, 0.12 + 0.48 * Math.max(0, -m)];
-    o.head = 0.06 * m;
-    o.bob = -6 * Math.abs(m);
-    o.march = 18 * Math.sin(t * 0.55);
-  } else if (act === 'aceno') {
-    const wv = Math.sin(t * 6.4);
-    o.aR = [2.35 + 0.1 * wv, 0.35 + 0.5 * wv];
-    o.aL = [0.2, 0.24];
-    o.lL = [0.08, 0.12];
-    o.lR = [0.12, 0.15];
-    o.head = 0.14 + 0.05 * wv;
-    o.bob = -3.5 * Math.sin(t * 1.7);
-    o.twist = 0.05;
-  } else if (act === 'salto') {
-    const u = frac(t / 2.2);
-    if (u < 0.22) {
-      const k = easeOut(u / 0.22);
-      o.aL = [0.1 - 0.22 * k, 0.2 + 0.35 * k];
-      o.aR = [0.1 - 0.22 * k, 0.2 + 0.35 * k];
-      o.lL = [0.12, 0.15 + 0.9 * k];
-      o.lR = [0.12, 0.15 + 0.9 * k];
-      o.bob = 14 * k;
-      o.head = -0.1 * k;
-    } else if (u < 0.62) {
-      const f = Math.sin((Math.PI * (u - 0.22)) / 0.4);
-      o.aL = [0.2 + 2.25 * f, 0.25];
-      o.aR = [0.2 + 2.25 * f, 0.25];
-      o.lL = [0.24, 0.15 + 0.78 * f];
-      o.lR = [0.24, 0.15 + 0.78 * f];
-      o.bob = -62 * f;
-      o.head = 0.12 * f;
-    } else if (u < 0.8) {
-      const k = 1 - easeOut((u - 0.62) / 0.18);
-      o.aL = [0.35 * k + 0.16, 0.3 * k + 0.2];
-      o.aR = [0.35 * k + 0.16, 0.3 * k + 0.2];
-      o.lL = [0.12, 0.15 + 0.8 * k];
-      o.lR = [0.12, 0.15 + 0.8 * k];
-      o.bob = 12 * k;
-      o.land = u < 0.66;
-    } else {
-      o.bob = -2 * Math.sin(t * 3);
+  switch (act) {
+    case 'danca': {
+      o.aL = [1.35 + 1.05 * s, 0.55 + 0.45 * c];
+      o.aR = [1.35 - 1.05 * s, 0.55 - 0.45 * c];
+      o.lL = [0.32 + 0.38 * s, 0.25 + 0.26 * Math.max(0, -s)];
+      o.lR = [0.32 - 0.38 * s, 0.25 + 0.26 * Math.max(0, s)];
+      o.head = -0.14 * s;
+      o.twist = 0.09 * s;
+      o.bob = -10 * Math.abs(s);
+      break;
     }
-  } else if (act === 'reverencia') {
-    const u = frac(t / 3.8);
-    let bw = 0;
-    if (u < 0.3) bw = easeIO(u / 0.3);
-    else if (u < 0.62) bw = 1;
-    else if (u < 0.92) bw = 1 - easeIO((u - 0.62) / 0.3);
-    o.aL = [0.2 + 0.95 * bw, 0.25 + 0.55 * bw];
-    o.aR = [0.2 + 0.95 * bw, 0.25 + 0.55 * bw];
-    o.lL = [0.08 + 0.16 * bw, 0.12 + 0.2 * bw];
-    o.lR = [0.08 + 0.2 * bw, 0.12 + 0.24 * bw];
-    o.head = 0.28 * bw;
-    o.twist = 0.16 * bw;
-    o.bob = 10 * bw;
-    o.bow = u > 0.62 && u < 0.7;
-  } else if (act === 'piao') {
-    o.aL = [1.45 + 0.24 * Math.sin(t * 1.4), 0.55];
-    o.aR = [1.45 - 0.24 * Math.sin(t * 1.4), 0.55];
-    o.lL = [0.06, 0.08];
-    o.lR = [0.22, 0.38];
-    const cosSpin = Math.cos(t * 2.4);
-    o.spinScaleX = Math.abs(cosSpin) < 0.18 ? (cosSpin >= 0 ? 0.18 : -0.18) : cosSpin;
-    o.bob = -8 * Math.abs(Math.sin(t * 2.4));
-    o.head = 0.08 * Math.sin(t * 0.9);
-  } else {
-    o.aL = [0.16 + 0.06 * Math.sin(t * 1.1), 0.22 + 0.08 * Math.sin(t * 1.3)];
-    o.aR = [0.16 + 0.06 * Math.sin(t * 1.1 + 1), 0.22 + 0.08 * Math.sin(t * 1.3 + 1)];
-    o.lL = [0.06 + 0.03 * Math.sin(t * 0.9), 0.12];
-    o.lR = [0.06 + 0.03 * Math.sin(t * 0.9 + 2), 0.12];
-    o.head = 0.05 * Math.sin(t * 0.7);
-    o.bob = -2.5 * Math.sin(t * 1.4);
+    case 'rodinha': {
+      const r = Math.sin(t * 3.0);
+      o.aL = [1.28, 0.22 + 0.1 * r];
+      o.aR = [1.28, 0.22 - 0.1 * r];
+      o.lL = [0.2 + 0.32 * r, 0.18 + 0.22 * Math.max(0, r)];
+      o.lR = [0.2 - 0.32 * r, 0.18 + 0.22 * Math.max(0, -r)];
+      o.bob = -12 * Math.abs(r);
+      o.twist = 0.12 * r;
+      break;
+    }
+    case 'fila_danca': {
+      const k = Math.sin(t * 4.2);
+      o.aL = [0.85 + 0.35 * k, 0.75];
+      o.aR = [0.85 - 0.35 * k, 0.75];
+      o.lL = [0.18 + 0.38 * Math.max(0, k), 0.2 + 0.5 * Math.max(0, k)];
+      o.lR = [0.18 + 0.38 * Math.max(0, -k), 0.2 + 0.5 * Math.max(0, -k)];
+      o.bob = -14 * Math.abs(k);
+      o.head = 0.12 * k;
+      break;
+    }
+    case 'congelada': {
+      // Silly frozen statue pose!
+      o.aL = [2.25, 0.6];
+      o.aR = [0.55, 1.1];
+      o.lL = [0.35, 0.55];
+      o.lR = [0.05, 0.08];
+      o.head = 0.22;
+      o.twist = -0.1;
+      o.bob = -2;
+      break;
+    }
+    case 'marcha': {
+      const m = Math.sin(t * 3.1);
+      o.aL = [0.28 - 0.42 * m, 0.55];
+      o.aR = [0.28 + 0.42 * m, 0.55];
+      o.lL = [0.08 + 0.36 * m, 0.12 + 0.48 * Math.max(0, m)];
+      o.lR = [0.08 - 0.36 * m, 0.12 + 0.48 * Math.max(0, -m)];
+      o.head = 0.06 * m;
+      o.bob = -6 * Math.abs(m);
+      o.march = 10 * Math.sin(t * 0.55);
+      break;
+    }
+    case 'correr': {
+      const m = Math.sin(t * 7.8);
+      o.aL = [0.45 - 0.9 * m, 1.0];
+      o.aR = [0.45 + 0.9 * m, 1.0];
+      o.lL = [0.15 + 0.72 * m, 0.15 + 0.85 * Math.max(0, m)];
+      o.lR = [0.15 - 0.72 * m, 0.15 + 0.85 * Math.max(0, -m)];
+      o.twist = 0.14;
+      o.head = -0.08 + 0.08 * Math.abs(m);
+      o.bob = -14 * Math.abs(m);
+      break;
+    }
+    case 'ponta_pe': {
+      const m = Math.sin(t * 2.2);
+      o.aL = [0.65, 1.15];
+      o.aR = [0.75 + 0.1 * m, 1.2];
+      o.lL = [0.06 + 0.25 * Math.max(0, m), 0.14 + 0.3 * Math.max(0, m)];
+      o.lR = [0.06 + 0.25 * Math.max(0, -m), 0.14 + 0.3 * Math.max(0, -m)];
+      o.bob = -9 - 4 * Math.abs(m);
+      o.head = 0.14 * m;
+      break;
+    }
+    case 'salto': {
+      const u = frac(t / 2.2);
+      if (u < 0.22) {
+        const k = easeOut(u / 0.22);
+        o.aL = [0.1 - 0.22 * k, 0.2 + 0.35 * k];
+        o.aR = [0.1 - 0.22 * k, 0.2 + 0.35 * k];
+        o.lL = [0.12, 0.15 + 0.9 * k];
+        o.lR = [0.12, 0.15 + 0.9 * k];
+        o.bob = 14 * k;
+        o.head = -0.1 * k;
+        o.squashY = 1 - 0.08 * k;
+      } else if (u < 0.62) {
+        const f = Math.sin((Math.PI * (u - 0.22)) / 0.4);
+        o.aL = [0.2 + 2.25 * f, 0.25];
+        o.aR = [0.2 + 2.25 * f, 0.25];
+        o.lL = [0.24, 0.15 + 0.78 * f];
+        o.lR = [0.24, 0.15 + 0.78 * f];
+        o.bob = -62 * f;
+        o.head = 0.12 * f;
+        o.squashY = 1 + 0.05 * f;
+      } else if (u < 0.8) {
+        const k = 1 - easeOut((u - 0.62) / 0.18);
+        o.aL = [0.35 * k + 0.16, 0.3 * k + 0.2];
+        o.aR = [0.35 * k + 0.16, 0.3 * k + 0.2];
+        o.lL = [0.12, 0.15 + 0.8 * k];
+        o.lR = [0.12, 0.15 + 0.8 * k];
+        o.bob = 12 * k;
+        o.land = u < 0.66;
+        o.squashY = 1 - 0.08 * k;
+      } else {
+        o.bob = -2 * Math.sin(t * 3);
+      }
+      break;
+    }
+    case 'pular_alegria': {
+      const f = Math.abs(Math.sin(t * 4.4));
+      o.aL = [2.45 + 0.25 * f, 0.25];
+      o.aR = [2.45 + 0.25 * f, 0.25];
+      o.lL = [0.26 * f, 0.25 * f];
+      o.lR = [0.26 * f, 0.25 * f];
+      o.bob = -42 * f;
+      o.head = 0.08 * Math.sin(t * 8.8);
+      o.squashY = 0.96 + 0.08 * f;
+      break;
+    }
+    case 'pular_corda': {
+      const f = Math.max(0, Math.sin(t * 5.2));
+      const swing = Math.sin(t * 5.2);
+      o.aL = [0.75, 0.65 + 0.25 * swing];
+      o.aR = [0.75, 0.65 + 0.25 * swing];
+      o.lL = [0.14, 0.2 + 0.6 * f];
+      o.lR = [0.14, 0.2 + 0.6 * f];
+      o.bob = -34 * f;
+      o.jumpRope = true;
+      break;
+    }
+    case 'aceno': {
+      const wv = Math.sin(t * 6.4);
+      o.aR = [2.35 + 0.1 * wv, 0.35 + 0.5 * wv];
+      o.aL = [0.2, 0.24];
+      o.lL = [0.08, 0.12];
+      o.lR = [0.12, 0.15];
+      o.head = 0.14 + 0.05 * wv;
+      o.bob = -3.5 * Math.sin(t * 1.7);
+      o.twist = 0.05;
+      break;
+    }
+    case 'aceno_duplo': {
+      const wv = Math.sin(t * 6.8);
+      o.aL = [2.38 + 0.14 * wv, 0.32 + 0.45 * wv];
+      o.aR = [2.38 - 0.14 * wv, 0.32 - 0.45 * wv];
+      o.lL = [0.12, 0.14];
+      o.lR = [0.12, 0.14];
+      o.bob = -8 * Math.abs(Math.sin(t * 3.4));
+      o.head = 0.09 * wv;
+      break;
+    }
+    case 'reverencia': {
+      const u = frac(t / 3.8);
+      let bw = 0;
+      if (u < 0.3) bw = easeIO(u / 0.3);
+      else if (u < 0.62) bw = 1;
+      else if (u < 0.92) bw = 1 - easeIO((u - 0.62) / 0.3);
+      o.aL = [0.2 + 0.95 * bw, 0.25 + 0.55 * bw];
+      o.aR = [0.2 + 0.95 * bw, 0.25 + 0.55 * bw];
+      o.lL = [0.08 + 0.16 * bw, 0.12 + 0.2 * bw];
+      o.lR = [0.08 + 0.2 * bw, 0.12 + 0.24 * bw];
+      o.head = 0.28 * bw;
+      o.twist = 0.16 * bw;
+      o.bob = 10 * bw;
+      o.bow = u > 0.62 && u < 0.7;
+      break;
+    }
+    case 'piao': {
+      o.aL = [1.45 + 0.24 * Math.sin(t * 1.4), 0.55];
+      o.aR = [1.45 - 0.24 * Math.sin(t * 1.4), 0.55];
+      o.lL = [0.06, 0.08];
+      o.lR = [0.22, 0.38];
+      const cosSpin = Math.cos(t * 2.8);
+      o.spinScaleX = Math.abs(cosSpin) < 0.18 ? (cosSpin >= 0 ? 0.18 : -0.18) : cosSpin;
+      o.bob = -8 * Math.abs(Math.sin(t * 2.8));
+      o.head = 0.08 * Math.sin(t * 0.9);
+      break;
+    }
+    case 'tontura': {
+      o.dizzy = true;
+      o.twist = 0.24 * Math.sin(t * 3.8);
+      o.head = 0.22 * Math.cos(t * 4.5);
+      o.aL = [1.2 + 0.3 * s, 0.65];
+      o.aR = [1.2 - 0.3 * s, 0.65];
+      o.lL = [0.2, 0.3];
+      o.lR = [0.2, 0.3];
+      o.bob = 12 + 8 * Math.sin(t * 3.8);
+      break;
+    }
+    case 'sentar': {
+      o.aL = [0.45, 0.45];
+      o.aR = [0.45, 0.45];
+      o.lL = [1.25, 0.25];
+      o.lR = [1.1, 0.35];
+      o.bob = 32;
+      o.head = 0.05 * Math.sin(t * 1.1);
+      break;
+    }
+    case 'deitar': {
+      o.bodyRot = -Math.PI * 0.44;
+      o.bob = 58;
+      o.aL = [1.9, 0.6];
+      o.aR = [0.35, 0.4];
+      o.lL = [0.1, 0.18];
+      o.lR = [0.2, 0.3];
+      break;
+    }
+    case 'dormir': {
+      const br = Math.sin(t * 1.2);
+      o.bodyRot = -Math.PI * 0.45;
+      o.bob = 60 + br * 2.5;
+      o.aL = [0.4, 0.9];
+      o.aR = [0.4, 0.9];
+      o.lL = [0.12, 0.28];
+      o.lR = [0.18, 0.35];
+      o.head = 0.14;
+      break;
+    }
+    case 'abracar': {
+      const sw = Math.sin(t * 2.6);
+      o.aL = [1.45, 0.38];
+      o.aR = [1.55, 0.34];
+      o.twist = 0.08 * sw;
+      o.head = 0.12;
+      o.bob = -3 * Math.abs(sw);
+      break;
+    }
+    case 'dar_mao': {
+      const sw = Math.sin(t * 2.8);
+      o.aL = [1.15, 0.18];
+      o.aR = [1.15, 0.18];
+      o.lL = [0.1 + 0.12 * sw, 0.12];
+      o.lR = [0.1 - 0.12 * sw, 0.12];
+      o.bob = -5 * Math.abs(sw);
+      o.head = 0.06 * sw;
+      break;
+    }
+    case 'gangorra': {
+      const g = Math.sin(t * 2.2);
+      o.aL = [0.85, 0.6];
+      o.aR = [0.85, 0.6];
+      o.lL = [0.95, 0.35];
+      o.lR = [0.95, 0.35];
+      o.bob = 20 - 26 * g;
+      o.head = 0.08 * g;
+      break;
+    }
+    case 'apontar': {
+      const pv = Math.sin(t * 2.8);
+      o.aR = [1.62 + 0.08 * pv, 0.05];
+      o.aL = [0.22, 0.35];
+      o.head = -0.06;
+      o.twist = 0.06;
+      break;
+    }
+    case 'olhar_cima': {
+      o.aL = [0.4, 0.5];
+      o.aR = [1.8, 0.45];
+      o.head = -0.26;
+      o.bob = -3;
+      break;
+    }
+    case 'olhar_baixo': {
+      o.aL = [0.25, 0.45];
+      o.aR = [0.25, 0.45];
+      o.head = 0.3;
+      o.twist = 0.08;
+      o.bob = 4;
+      break;
+    }
+    case 'comemorar': {
+      const f = Math.abs(Math.sin(t * 5.2));
+      o.aL = [2.65, 0.15];
+      o.aR = [2.65, 0.15];
+      o.lL = [0.25, 0.2];
+      o.lR = [0.25, 0.2];
+      o.bob = -22 * f;
+      o.twist = 0.07 * Math.sin(t * 5.2);
+      break;
+    }
+    case 'surpresa': {
+      const p = Math.min(1, frac(t * 0.8) * 3);
+      o.aL = [2.1 + 0.15 * Math.sin(t * 10), 0.75];
+      o.aR = [2.1 - 0.15 * Math.sin(t * 10), 0.75];
+      o.lL = [0.25, 0.2];
+      o.lR = [0.25, 0.2];
+      o.bob = -18 * (1 - p * 0.5);
+      o.squashY = 1.06;
+      break;
+    }
+    case 'procurar': {
+      const sw = Math.sin(t * 1.9);
+      o.aR = [2.05, 1.35];
+      o.aL = [0.22, 0.4];
+      o.twist = 0.16 * sw;
+      o.head = 0.15 * sw;
+      o.bob = -3 * Math.abs(sw);
+      break;
+    }
+    case 'bater_palma': {
+      const cl = Math.abs(Math.sin(t * 6.5));
+      o.aL = [1.45 - 0.35 * cl, 1.05];
+      o.aR = [1.45 - 0.35 * cl, 1.05];
+      o.bob = -5 * cl;
+      o.head = 0.08 * Math.sin(t * 3.25);
+      break;
+    }
+    // ---------- Character Signature Acts ----------
+    case 'plie': {
+      const u = 0.5 - 0.5 * Math.cos(t * 2.2);
+      o.aL = [1.6 + 0.35 * u, 0.55];
+      o.aR = [1.6 + 0.35 * u, 0.55];
+      o.lL = [0.45 * u, 0.9 * u];
+      o.lR = [0.45 * u, 0.9 * u];
+      o.bob = 24 * u;
+      o.squashY = 1 - 0.06 * u;
+      break;
+    }
+    case 'arabesque': {
+      const sw = Math.sin(t * 1.8);
+      o.aL = [1.8, 0.12];
+      o.aR = [1.25, 0.18];
+      o.lL = [0.04, 0.06];
+      o.lR = [1.18 + 0.1 * sw, 0.12];
+      o.twist = 0.22;
+      o.head = -0.14;
+      o.bob = -6;
+      break;
+    }
+    case 'soprar_coracao': {
+      o.heartBreath = frac(t / 2.2);
+      o.aL = [0.45, 0.5];
+      o.aR = [0.45, 0.5];
+      o.head = 0.1 * Math.sin(t * 2.8);
+      o.squashY = 1 + 0.05 * Math.sin(t * 2.8);
+      break;
+    }
+    case 'voo_curto': {
+      const f = Math.sin(t * 5.0);
+      o.bob = -48 - 18 * Math.sin(t * 2.5);
+      o.aL = [1.5 + 0.5 * f, 0.2];
+      o.aR = [1.5 + 0.5 * f, 0.2];
+      o.lL = [0.35, 0.5];
+      o.lR = [0.35, 0.5];
+      o.twist = 0.12;
+      break;
+    }
+    case 'cavar': {
+      const d = Math.sin(t * 7.2);
+      o.aL = [0.8 + 0.5 * d, 0.7];
+      o.aR = [0.8 - 0.5 * d, 0.7];
+      o.lL = [0.22, 0.45];
+      o.lR = [0.22, 0.45];
+      o.twist = 0.24;
+      o.head = 0.25;
+      o.bob = 16 + 4 * Math.abs(d);
+      break;
+    }
+    case 'remar': {
+      const r = Math.sin(t * 3.2);
+      o.aL = [1.35 + 0.55 * r, 0.8];
+      o.aR = [1.35 + 0.55 * r, 0.8];
+      o.twist = 0.2 * r;
+      o.lL = [0.4, 0.5];
+      o.lR = [0.4, 0.5];
+      o.bob = 12;
+      break;
+    }
+    case 'rir_barriga': {
+      const h = Math.sin(t * 11.5);
+      o.aL = [0.55, 1.35];
+      o.aR = [0.55, 1.35];
+      o.twist = -0.1 + 0.08 * h;
+      o.head = -0.16 + 0.08 * h;
+      o.bob = -5 * Math.abs(h);
+      o.squashY = 0.96 + 0.06 * Math.abs(h);
+      break;
+    }
+    case 'gravidade_zero': {
+      const f = Math.sin(t * 1.4);
+      o.bob = -42 - 22 * f;
+      o.bodyRot = 0.22 * Math.sin(t * 0.9);
+      o.aL = [1.1 + 0.4 * f, 0.35];
+      o.aR = [1.1 - 0.4 * f, 0.35];
+      o.lL = [0.28 + 0.25 * Math.cos(t * 1.2), 0.32];
+      o.lR = [0.28 - 0.25 * Math.cos(t * 1.2), 0.32];
+      break;
+    }
+    case 'nadar': {
+      const n = Math.sin(t * 3.6);
+      o.bodyRot = 0.35;
+      o.bob = -22 - 14 * Math.sin(t * 2.0);
+      o.aL = [1.6 + 0.8 * n, 0.5];
+      o.aR = [1.6 - 0.8 * n, 0.5];
+      o.lL = [0.2 + 0.35 * n, 0.2];
+      o.lR = [0.2 - 0.35 * n, 0.2];
+      break;
+    }
+    case 'cabeca_360': {
+      o.head = (t * 4.5) % (Math.PI * 2);
+      o.aL = [1.45, 0.95];
+      o.aR = [1.45, 0.95];
+      o.bob = -2 * Math.sin(t * 6);
+      break;
+    }
+    case 'voar_vassoura': {
+      o.broom = true;
+      o.bob = -34 - 16 * Math.sin(t * 2.6);
+      o.bodyRot = 0.1 + 0.08 * Math.sin(t * 2.2);
+      o.aL = [1.2, 0.6];
+      o.aR = [1.3, 0.5];
+      o.lL = [0.45, 0.65];
+      o.lR = [0.35, 0.55];
+      break;
+    }
+    case 'atravessar_fade': {
+      o.alphaFactor = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(t * 2.4));
+      o.bob = -20 - 12 * Math.sin(t * 2.0);
+      o.aL = [1.4 + 0.3 * s, 0.4];
+      o.aR = [1.4 - 0.3 * s, 0.4];
+      break;
+    }
+    case 'coroa_cai': {
+      const u = frac(t / 2.6);
+      o.crownDrop = u < 0.4 ? -28 * Math.sin((u / 0.4) * Math.PI) : 0;
+      o.aL = [2.05, 0.9];
+      o.aR = [2.05, 0.9];
+      o.head = u < 0.5 ? 0.16 : 0;
+      o.bob = -6 * Math.sin(u * Math.PI);
+      break;
+    }
+    case 'espreguicar': {
+      const st = 0.5 - 0.5 * Math.cos(t * 2.0);
+      o.aL = [2.55 * st + 0.2, 0.15];
+      o.aR = [2.55 * st + 0.2, 0.15];
+      o.lL = [0.15 * st, 0.1];
+      o.lR = [0.15 * st, 0.1];
+      o.squashY = 1 + 0.1 * st;
+      o.bob = -10 * st;
+      o.head = -0.18 * st;
+      break;
+    }
+    case 'tropecar': {
+      const u = frac(t / 2.2);
+      if (u < 0.5) {
+        o.bodyRot = 0.65 * easeIO(u / 0.5);
+        o.aL = [1.8, 0.3];
+        o.aR = [1.8, 0.3];
+        o.bob = 22 * (u / 0.5);
+      } else {
+        const k = 1 - easeIO((u - 0.5) / 0.5);
+        o.bodyRot = 0.65 * k;
+        o.bob = 22 * k;
+        o.aL = [0.6, 0.6];
+        o.aR = [0.6, 0.6];
+      }
+      o.dizzy = u > 0.35 && u < 0.8;
+      break;
+    }
+    case 'malabares': {
+      o.juggle = true;
+      const m = Math.sin(t * 6.5);
+      o.aL = [1.1 + 0.35 * m, 1.0];
+      o.aR = [1.1 - 0.35 * m, 1.0];
+      o.head = 0.12 * m;
+      o.bob = -4 * Math.abs(m);
+      break;
+    }
+    case 'tremer_frio': {
+      const sh = Math.sin(t * 28);
+      o.aL = [0.85, 1.35];
+      o.aR = [0.85, 1.35];
+      o.march = sh * 3.5;
+      o.head = sh * 0.05;
+      o.bob = 4;
+      break;
+    }
+    case 'derreter': {
+      const m = 0.5 - 0.5 * Math.cos(t * 1.4);
+      o.squashY = 1 - 0.42 * m;
+      o.bob = 38 * m;
+      o.aL = [0.4 + 0.6 * m, 0.5];
+      o.aR = [0.4 + 0.6 * m, 0.5];
+      break;
+    }
+    case 'cambalhota': {
+      o.bodyRot = t * 5.2;
+      o.bob = -34 * Math.abs(Math.sin(t * 2.6));
+      o.aL = [0.6, 1.1];
+      o.aR = [0.6, 1.1];
+      o.lL = [0.55, 1.0];
+      o.lR = [0.55, 1.0];
+      break;
+    }
+    default: {
+      // Alive idle breathing
+      o.aL = [0.16 + 0.07 * Math.sin(t * 1.3), 0.22 + 0.08 * Math.sin(t * 1.5)];
+      o.aR = [0.16 + 0.07 * Math.sin(t * 1.3 + 1.1), 0.22 + 0.08 * Math.sin(t * 1.5 + 1.1)];
+      o.lL = [0.06 + 0.03 * Math.sin(t * 0.9), 0.12];
+      o.lR = [0.06 + 0.03 * Math.sin(t * 0.9 + 2), 0.12];
+      o.head = 0.055 * Math.sin(t * 0.85);
+      o.bob = -3.2 * Math.sin(t * 1.7);
+      o.squashY = 1 + 0.018 * Math.sin(t * 1.7);
+      break;
+    }
   }
   return o;
 }
@@ -422,17 +860,27 @@ export function renderPuppet2D(
       puppet.tug * 0.08 * Math.sin(t * 6)) *
     (puppet.ropeDown ? 1 : 0.4);
 
+  const showRope = settings.showStrings && (puppet.scriptRopeActive ?? true);
+
   // Wooden marionette cross-bar above puppet (or top anchor)
   const barY = Math.max(18, py - 195 * sc);
   const topAnchorY = -10;
+  const effectiveAlpha = clamp(puppet.alpha * pose.alphaFactor, 0, 1);
+
+  if (effectiveAlpha <= 0.02) {
+    return { uid: puppet.uid, bodyX: px, bodyY: py - 40 * sc, bodyR: 48 * sc, parts: [] };
+  }
+
+  ctx.save();
+  ctx.globalAlpha = effectiveAlpha;
 
   // Draw overhead master string to bar
-  if (settings.showStrings) {
+  if (showRope) {
     drawCraftRope(ctx, px, topAnchorY, px, barY, settings.ropeThickness, Math.sin(t * 1.3 + puppet.swayPhase) * 3, '#E8D2B0');
   }
 
   // Draw puppeteer control bar
-  if (settings.showStrings) {
+  if (showRope) {
     ctx.save();
     ctx.translate(px, barY);
     ctx.rotate(swayAngle * 0.55);
@@ -454,16 +902,20 @@ export function renderPuppet2D(
   // Compute world positions for strings & hit targets
   const hitParts: PuppetHitTargets['parts'] = [];
 
+  const totalRot = swayAngle + pose.twist * settings.swayAmount + pose.bodyRot + puppet.extraSpin;
+  const sx = sc * puppet.flip * pose.spinScaleX;
+  const sy = sc * pose.squashY;
+
   // Transform helper for puppet root
   ctx.save();
   ctx.translate(px, py);
-  ctx.rotate(swayAngle + pose.twist * settings.swayAmount);
-  ctx.scale(sc * puppet.flip * pose.spinScaleX, sc);
+  ctx.rotate(totalRot);
+  ctx.scale(sx, sy);
 
   // Selection ring on stage floor if selected
   if (isSelected && puppet.ropeDown && puppet.dropY > -0.2) {
     ctx.save();
-    ctx.scale(1 / (puppet.flip * pose.spinScaleX), 1);
+    ctx.scale(1 / (puppet.flip * pose.spinScaleX), 1 / Math.max(0.4, pose.squashY));
     ctx.strokeStyle = '#F59E0B';
     ctx.lineWidth = 3;
     ctx.setLineDash([7, 5]);
@@ -472,6 +924,50 @@ export function renderPuppet2D(
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  // ---- Jump Rope Arc ----
+  if (pose.jumpRope) {
+    const swingY = Math.sin(t * 5.2) * 95;
+    ctx.save();
+    ctx.strokeStyle = '#E11D48';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-48, -28);
+    ctx.quadraticCurveTo(0, swingY, 48, -28);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- Witch Broom (voar_vassoura) ----
+  if (pose.broom) {
+    drawCutoutShape(
+      ctx,
+      () => {
+        roundRectPath(ctx, -68, -4, 122, 8, 4);
+      },
+      { borderWidth: 3, shadowDepth: sd * 0.5 },
+      () => {
+        ctx.fillStyle = '#92400E';
+        ctx.fillRect(-72, -8, 130, 16);
+      }
+    );
+    drawCutoutShape(
+      ctx,
+      () => {
+        ctx.moveTo(-64, 0);
+        ctx.lineTo(-96, -16);
+        ctx.lineTo(-102, 0);
+        ctx.lineTo(-96, 16);
+        ctx.closePath();
+      },
+      { borderWidth: 3, shadowDepth: sd * 0.5 },
+      () => {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(-108, -22, 48, 44);
+      }
+    );
   }
 
   // ---- BACK ACCESSORIES (Cape, Wings, Tail, Backpack) ----
@@ -516,9 +1012,46 @@ export function renderPuppet2D(
   const headCenterY = -TORSO_H - 4;
   ctx.save();
   ctx.translate(0, headCenterY);
-  ctx.rotate(pose.head * clamp(settings.armsAmp, 0.3, 1.5));
+  ctx.rotate(pose.head * clamp(settings.armsAmp, 0.3, 1.5) + puppet.headLookAngle);
   drawHeadAndHat(ctx, puppet.defId, P, cutOpts);
+
+  // Optional swapped golden paper crown (troca or rei crown toggle)
+  if (puppet.wearingCrown && puppet.defId !== 'rei') {
+    drawOverlayCrown(ctx, 0, -48 + pose.crownDrop, cutOpts);
+  } else if (puppet.defId === 'rei' && pose.crownDrop !== 0) {
+    drawOverlayCrown(ctx, 0, -48 + pose.crownDrop, cutOpts);
+  }
+
+  // Natural auto-blink + facial emotion overlay
+  const blinkCycle = frac(t * 0.24 + puppet.blinkSeed);
+  const isBlinking =
+    puppet.act === 'dormir' ||
+    puppet.emotion === 'sonolento' ||
+    (blinkCycle > 0.94 && puppet.emotion !== 'surpreso');
+
+  drawEmotionOverlay(ctx, puppet.defId, puppet.emotion, isBlinking, t);
   drawBrassBrad(ctx, 0, 2, 4.4);
+
+  // Dragon heart breath
+  if (pose.heartBreath > 0) {
+    const u = pose.heartBreath;
+    ctx.save();
+    ctx.translate(22 + u * 52, -16 - u * 18);
+    ctx.scale(0.6 + u * 0.65, 0.6 + u * 0.65);
+    ctx.globalAlpha = 1 - u * 0.7;
+    ctx.fillStyle = '#FF4FA3';
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.bezierCurveTo(-14, -2, -7, -12, 0, -3);
+    ctx.bezierCurveTo(7, -12, 14, -2, 0, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 
   // ---- ARMS (In front of torso) ----
@@ -553,25 +1086,36 @@ export function renderPuppet2D(
     cutOpts
   );
 
-  // Extra held hand props (Pirate Hook, Bunny Carrot)
-  drawHandHeldProp(ctx, puppet.defId, armHitR.endX, armHitR.endY, armHitR.totalAngle, cutOpts);
+  // Signature built-in hand props (Pirate Hook, Bunny Carrot) or script heldProp
+  if (puppet.heldProp && puppet.heldProp !== 'none') {
+    drawCustomHeldProp(ctx, puppet.heldProp, armHitR.endX, armHitR.endY, armHitR.totalAngle, t, cutOpts);
+  } else {
+    drawHandHeldProp(ctx, puppet.defId, armHitR.endX, armHitR.endY, armHitR.totalAngle, cutOpts);
+  }
 
-  // Transform local joint endpoints to stage screen coordinates for strings + hit testing
-  const m = ctx.getTransform();
-  const dpr = ctx.getTransform().a / (sc * puppet.flip * pose.spinScaleX); // Not reliable if rotated, use DOMPoint!
-  void dpr;
+  // Juggling balls (malabares)
+  if (pose.juggle) {
+    const jCols = ['#EF4444', '#FACC15', '#2EC4B6'];
+    for (let i = 0; i < 3; i++) {
+      const a = t * 5.2 + (i * Math.PI * 2) / 3;
+      const jx = Math.cos(a) * 44;
+      const jy = -125 + Math.sin(a) * 32 - Math.abs(Math.sin(a)) * 24;
+      ctx.fillStyle = jCols[i];
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(jx, jy, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 
+  // DPR-safe manual world coordinate transform
+  const cos = Math.cos(totalRot);
+  const sin = Math.sin(totalRot);
   const toStage = (lx: number, ly: number) => {
-    const pt = new DOMPoint(lx, ly).matrixTransform(m);
-    // Note: ctx may have DPR scaling on it; divide by current DPR? No, StageCanvas sets DPR transform before calling!
-    // Wait: let's compute manually from px, py, sway, sc, flip instead of DOMPoint so it's 100% immune to DPR!
-    const totalRot = swayAngle + pose.twist * settings.swayAmount;
-    const sx = sc * puppet.flip * pose.spinScaleX;
-    const sy = sc;
     const xScaled = lx * sx;
     const yScaled = ly * sy;
-    const cos = Math.cos(totalRot);
-    const sin = Math.sin(totalRot);
     return {
       x: px + xScaled * cos - yScaled * sin,
       y: py + xScaled * sin + yScaled * cos,
@@ -593,7 +1137,7 @@ export function renderPuppet2D(
   ctx.restore();
 
   // Draw puppet strings from cross-bar down to head & hands
-  if (settings.showStrings) {
+  if (showRope) {
     const barCos = Math.cos(swayAngle * 0.55);
     const barSin = Math.sin(swayAngle * 0.55);
     const barX = (ox: number) => px + ox * sc * barCos;
@@ -604,9 +1148,49 @@ export function renderPuppet2D(
     drawCraftRope(ctx, barX(38 * puppet.flip), barYAt(38 * puppet.flip), handRWorld.x, handRWorld.y, settings.ropeThickness * 0.72, 3, '#EFE2CC');
   }
 
+  // Orbiting dizzy stars when act === 'tontura' or emotion === 'tonto'
+  if (pose.dizzy || puppet.emotion === 'tonto') {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4.5 + (i * Math.PI * 2) / 3;
+      const sxw = headTopWorld.x + Math.cos(a) * 30 * sc;
+      const syw = headTopWorld.y - 10 * sc + Math.sin(a) * 10 * sc;
+      ctx.save();
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      starPath(ctx, sxw, syw, 8 * sc, 3.6 * sc, 5, a);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Count badge (1, 2, 3) during fila entry
+  if (typeof puppet.showCountBadge === 'number' && puppet.showCountBadge > 0) {
+    const bx = headTopWorld.x;
+    const by = headTopWorld.y - 30 * sc;
+    ctx.save();
+    ctx.fillStyle = '#E11D48';
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(bx, by, 18 * sc, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${Math.round(20 * sc)}px "Fredoka", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(puppet.showCountBadge), bx, by + 1);
+    ctx.restore();
+  }
+
+  ctx.restore(); // end globalAlpha
+
   // Draw paper speech bubble if puppet has dialogue!
-  if (puppet.speech.trim()) {
-    drawSpeechBubble(ctx, headTopWorld.x, headTopWorld.y - 24 * sc, puppet.speech.trim(), stageW);
+  if (puppet.speech.trim() && effectiveAlpha > 0.25) {
+    drawSpeechBubble(ctx, headTopWorld.x, headTopWorld.y - (puppet.showCountBadge ? 48 : 24) * sc, puppet.speech.trim(), stageW);
   }
 
   hitParts.push(
@@ -1885,3 +2469,307 @@ function drawHandHeldProp(
     ctx.restore();
   }
 }
+
+function drawOverlayCrown(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cutOpts: { borderWidth: number; shadowDepth: number }
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  drawCutoutShape(
+    ctx,
+    () => {
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(20, 0);
+      ctx.lineTo(20, -14);
+      ctx.lineTo(10, -7);
+      ctx.lineTo(6, -24);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(-6, -24);
+      ctx.lineTo(-10, -7);
+      ctx.lineTo(-20, -14);
+      ctx.closePath();
+    },
+    { borderWidth: 3, shadowDepth: cutOpts.shadowDepth * 0.55 },
+    () => {
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(-24, -28, 48, 32);
+      ['#E11D48', '#0EA5E9', '#10B981'].forEach((c, i) => {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(-10 + i * 10, -6, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  );
+  ctx.restore();
+}
+
+function drawEmotionOverlay(
+  ctx: CanvasRenderingContext2D,
+  defId: PuppetId,
+  emotion: EmotionId,
+  isBlinking: boolean,
+  t: number
+) {
+  const ey = defId === 'astronauta' ? -28 : -28;
+  const ex = defId === 'astronauta' ? 5 : 10;
+  const mouthY = defId === 'astronauta' ? -20 : -15;
+
+  if (isBlinking && emotion !== 'surpreso' && emotion !== 'apaixonado' && emotion !== 'tonto') {
+    ctx.save();
+    ctx.strokeStyle = defId === 'robo' ? '#38BDF8' : '#2A1220';
+    ctx.lineWidth = defId === 'astronauta' ? 2 : 2.6;
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * ex - 4.5, ey);
+      ctx.quadraticCurveTo(s * ex, ey + 3.2, s * ex + 4.5, ey);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (emotion === 'neutro' || emotion === 'feliz') {
+    if (emotion === 'feliz') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 93, 122, 0.35)';
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * (ex + 5), ey + 8, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  ctx.save();
+  if (emotion === 'rindo') {
+    ctx.strokeStyle = '#2A1220';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(s * ex, ey + 1, 4.5, Math.PI, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#E11D48';
+    ctx.beginPath();
+    ctx.arc(0, mouthY - 2, 7.5, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2A1220';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  } else if (emotion === 'surpreso') {
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#2A1220';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(s * ex, ey, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2A1220';
+      ctx.beginPath();
+      ctx.arc(s * ex, ey, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#7F1D1D';
+    ctx.strokeStyle = '#2A1220';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, mouthY + 1, 4.2, 5.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (emotion === 'apaixonado') {
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * ex, ey);
+      ctx.scale(0.55, 0.55);
+      ctx.fillStyle = '#F43F5E';
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.bezierCurveTo(-12, -2, -6, -12, 0, -3);
+      ctx.bezierCurveTo(6, -12, 12, -2, 0, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (emotion === 'travesso') {
+    ctx.strokeStyle = '#2A1220';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-ex - 5, ey - 7);
+    ctx.lineTo(-ex + 4, ey - 4);
+    ctx.moveTo(ex + 5, ey - 7);
+    ctx.lineTo(ex - 4, ey - 4);
+    ctx.stroke();
+  } else if (emotion === 'tonto') {
+    ctx.strokeStyle = '#2A1220';
+    ctx.lineWidth = 2.0;
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * ex, ey);
+      ctx.rotate(t * 4 * s);
+      ctx.beginPath();
+      for (let k = 0; k < 14; k++) {
+        const a = k * 0.7;
+        const r = k * 0.42;
+        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCustomHeldProp(
+  ctx: CanvasRenderingContext2D,
+  held: HeldPropId,
+  hx: number,
+  hy: number,
+  angle: number,
+  t: number,
+  cutOpts: { borderWidth: number; shadowDepth: number }
+) {
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(angle * 0.55);
+
+  const opts = { borderWidth: 2.8, shadowDepth: cutOpts.shadowDepth * 0.5 };
+  if (held === 'guardachuva') {
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, -48);
+    ctx.stroke();
+    drawCutoutShape(
+      ctx,
+      () => {
+        ctx.arc(0, -42, 34, Math.PI, 0);
+        ctx.closePath();
+      },
+      opts,
+      () => {
+        ctx.fillStyle = '#F43F5E';
+        ctx.fillRect(-38, -80, 76, 44);
+        ctx.fillStyle = '#FDE047';
+        ctx.beginPath();
+        ctx.arc(0, -42, 16, Math.PI, 0);
+        ctx.fill();
+      }
+    );
+  } else if (held === 'balao_mao') {
+    const sw = Math.sin(t * 2.5) * 6;
+    ctx.strokeStyle = '#E5DEC9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(sw, -28, sw * 1.4, -56);
+    ctx.stroke();
+    drawCutoutShape(
+      ctx,
+      () => ctx.ellipse(sw * 1.4, -76, 19, 23, 0, 0, Math.PI * 2),
+      opts,
+      () => {
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(sw * 1.4 - 24, -104, 48, 56);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(sw * 1.4 - 6, -84, 4, 8, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    );
+  } else if (held === 'varinha') {
+    ctx.strokeStyle = '#7C3AED';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(14, -36);
+    ctx.stroke();
+    drawCutoutShape(
+      ctx,
+      () => starPath(ctx, 16, -40, 12, 5, 5, t * 1.2),
+      opts,
+      () => {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(0, -56, 32, 32);
+      }
+    );
+  } else if (held === 'espada') {
+    drawCutoutShape(
+      ctx,
+      () => {
+        ctx.moveTo(-4, -2);
+        ctx.lineTo(4, -2);
+        ctx.lineTo(3, -44);
+        ctx.lineTo(0, -52);
+        ctx.lineTo(-3, -44);
+        ctx.closePath();
+      },
+      opts,
+      () => {
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillRect(-10, -56, 20, 58);
+      }
+    );
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(-11, -6, 22, 6);
+  } else if (held === 'microfone') {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-3, -18, 6, 24);
+    drawCutoutShape(
+      ctx,
+      () => ctx.arc(0, -24, 9, 0, Math.PI * 2),
+      opts,
+      () => {
+        ctx.fillStyle = '#64748B';
+        ctx.fillRect(-12, -36, 24, 24);
+      }
+    );
+  } else if (held === 'binoculo') {
+    drawCutoutShape(
+      ctx,
+      () => {
+        ctx.arc(-8, -6, 8, 0, Math.PI * 2);
+        ctx.arc(8, -6, 8, 0, Math.PI * 2);
+      },
+      opts,
+      () => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-20, -18, 40, 24);
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath();
+        ctx.arc(-8, -6, 4.5, 0, Math.PI * 2);
+        ctx.arc(8, -6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    );
+  } else if (held === 'lanterna') {
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 14, 24 + Math.sin(t * 6) * 3, 0, Math.PI * 2);
+    ctx.fill();
+    drawCutoutShape(
+      ctx,
+      () => roundRectPath(ctx, -9, 2, 18, 22, 5),
+      opts,
+      () => {
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(-14, 0, 28, 28);
+      }
+    );
+  } else if (held === 'coroa') {
+    drawOverlayCrown(ctx, 0, -4, cutOpts);
+  }
+  ctx.restore();
+}
+
