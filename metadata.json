@@ -1,0 +1,8 @@
+{
+  "name": "Estúdio Papelino — Teatro 2D de Bonecos de Papel",
+  "description": "Estúdio interativo 2D em paper cutout para criar histórias infantis com 14 personagens articulados e objetos descendo com corda.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
