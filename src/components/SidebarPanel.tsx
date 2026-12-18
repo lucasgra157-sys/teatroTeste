@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -12,6 +12,7 @@ import {
   Music,
   Palette,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   Users,
@@ -31,6 +32,7 @@ import {
   PUPPET_CATALOG,
 } from '../data/catalog';
 import { getEpisodeTotalDuration } from '../engine/scriptValidator';
+import { buildProceduralYoutubeSeo } from '../utils/youtubeSeo';
 import {
   ActId,
   BackdropId,
@@ -44,11 +46,12 @@ import {
   StageDepth,
   StageProp,
   StagePuppet,
+  StudioMode,
   StudioSettings,
   ValidationIssue,
 } from '../types/studio';
 
-export type StudioTab = 'roteiro' | 'elenco' | 'objetos' | 'cenario';
+export type StudioTab = 'roteiro' | 'elenco' | 'objetos' | 'cenario' | 'seo';
 
 const HELD_PROP_OPTIONS: Array<{ id: HeldPropId; label: string }> = [
   { id: 'none', label: 'Nenhum' },
@@ -92,6 +95,10 @@ interface SidebarPanelProps {
   onRandomEpisode: () => void;
   onApplyCustomJson: (jsonText: string) => string | null;
   onSwitchToEpisodeMode: () => void;
+  // SEO props
+  mode: StudioMode;
+  channelName: string;
+  onChannelNameChange: (name: string) => void;
 }
 
 export const SidebarPanel: React.FC<SidebarPanelProps> = ({
@@ -121,11 +128,42 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
   onRandomEpisode,
   onApplyCustomJson,
   onSwitchToEpisodeMode,
+  mode,
+  channelName,
+  onChannelNameChange,
 }) => {
   const [jsonDraft, setJsonDraft] = useState('');
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [propFilter, setPropFilter] = useState<'todos' | 'ceu' | 'interativo' | 'cenario' | 'magia'>('todos');
+
+  // YouTube SEO state (procedural baseline + user edits)
+  const [seoStoryTitle, setSeoStoryTitle] = useState('');
+  const [seoTitleDraft, setSeoTitleDraft] = useState('');
+  const [seoDescDraft, setSeoDescDraft] = useState('');
+  const [seoTagsDraft, setSeoTagsDraft] = useState('');
+  const [seoCopiedKey, setSeoCopiedKey] = useState<string | null>(null);
+
+  const generatedSeo = useMemo(
+    () =>
+      buildProceduralYoutubeSeo({
+        mode,
+        episode: activeEpisode,
+        freePuppets: puppets,
+        freeProps: propsList,
+        freeBackdrop: settings.backdrop,
+        freeFloor: settings.floor,
+        channelName,
+        customStoryTitle: seoStoryTitle,
+      }),
+    [mode, activeEpisode, puppets, propsList, settings.backdrop, settings.floor, channelName, seoStoryTitle]
+  );
+
+  useEffect(() => {
+    setSeoTitleDraft(generatedSeo.title);
+    setSeoDescDraft(generatedSeo.description);
+    setSeoTagsDraft(generatedSeo.tagsString);
+  }, [generatedSeo.title, generatedSeo.description, generatedSeo.tagsString]);
 
   useEffect(() => {
     setJsonDraft(JSON.stringify(activeEpisode, null, 2));
@@ -177,11 +215,11 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
       className="w-full lg:w-[388px] shrink-0 bg-white border border-[#E5DEC9] rounded-2xl flex flex-col overflow-hidden shadow-sm lg:h-full"
     >
       {/* Segmented Navigation Tabs */}
-      <div className="p-2 border-b border-[#EFE9D8] bg-[#FAF7F0] grid grid-cols-4 gap-1">
+      <div className="p-2 border-b border-[#EFE9D8] bg-[#FAF7F0] grid grid-cols-5 gap-1">
         <button
           type="button"
           onClick={() => onTabChange('roteiro')}
-          className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'roteiro'
               ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
               : 'text-[#645D75] hover:text-[#1E1B2E]'
@@ -194,7 +232,7 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
         <button
           type="button"
           onClick={() => onTabChange('elenco')}
-          className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'elenco'
               ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
               : 'text-[#645D75] hover:text-[#1E1B2E]'
@@ -207,7 +245,7 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
         <button
           type="button"
           onClick={() => onTabChange('objetos')}
-          className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'objetos'
               ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
               : 'text-[#645D75] hover:text-[#1E1B2E]'
@@ -220,7 +258,7 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
         <button
           type="button"
           onClick={() => onTabChange('cenario')}
-          className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'cenario'
               ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
               : 'text-[#645D75] hover:text-[#1E1B2E]'
@@ -228,6 +266,19 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
         >
           <Palette className="w-3.5 h-3.5" />
           <span>Cenário</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onTabChange('seo')}
+          className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            activeTab === 'seo'
+              ? 'bg-white text-[#1E1B2E] shadow-xs border border-[#E5DEC9]'
+              : 'text-[#645D75] hover:text-[#1E1B2E]'
+          }`}
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span>SEO</span>
         </button>
       </div>
 
@@ -1171,6 +1222,201 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
                   />
                 </div>
               </div>
+            </section>
+          </>
+        )}
+
+        {/* ==================== TAB: YOUTUBE SEO ==================== */}
+        {activeTab === 'seo' && (
+          <>
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#1E1B2E]">SEO para YouTube</h2>
+                <span className="text-[11px] font-bold text-[#0D9488] tabular-nums">
+                  {mode === 'episodio' ? `${activeEpisode.scenes.length} cenas · ${generatedSeo.durationLabel}` : 'Palco Livre'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#645D75] mb-1">Nome do canal</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    placeholder="Estúdio Papelino"
+                    value={channelName}
+                    onChange={(e) => onChannelNameChange(e.target.value)}
+                    className="w-full text-xs bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg px-2.5 py-1.5 text-[#1E1B2E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#645D75] mb-1">Nome da história</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    placeholder="Automático da cena"
+                    value={seoStoryTitle}
+                    onChange={(e) => setSeoStoryTitle(e.target.value)}
+                    className="w-full text-xs bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg px-2.5 py-1.5 text-[#1E1B2E]"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#ECE6D5] space-y-1.5 text-[11px]">
+                <div>
+                  <span className="font-bold text-[#1E1B2E]">Personagens: </span>
+                  <span className="text-[#4B455A]">
+                    {generatedSeo.charactersUsed.length ? generatedSeo.charactersUsed.join(', ') : 'Nenhum'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-bold text-[#1E1B2E]">Objetos nas tags: </span>
+                  <span className="text-[#4B455A]">
+                    {generatedSeo.objectsUsed.length ? generatedSeo.objectsUsed.join(', ') : 'Nenhum'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-bold text-[#1E1B2E]">Cenários: </span>
+                  <span className="text-[#4B455A]">
+                    {generatedSeo.backdropsUsed.length ? generatedSeo.backdropsUsed.join(', ') : 'Nenhum'}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Title */}
+            <section className="pt-3 border-t border-[#EFE9D8] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[#1E1B2E]">
+                  Título do vídeo <span className="text-[#645D75] font-normal tabular-nums">({seoTitleDraft.length}/100)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(seoTitleDraft);
+                      setSeoCopiedKey('title');
+                      setTimeout(() => setSeoCopiedKey(null), 1600);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] cursor-pointer"
+                >
+                  <ClipboardCopy className="w-3 h-3" />
+                  <span>{seoCopiedKey === 'title' ? 'Copiado!' : 'Copiar'}</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                maxLength={100}
+                value={seoTitleDraft}
+                onChange={(e) => setSeoTitleDraft(e.target.value)}
+                className="w-full text-xs font-semibold bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg px-2.5 py-2 text-[#1E1B2E] focus:outline-2 focus:outline-[#E11D48]"
+              />
+              <div className="space-y-1">
+                <span className="block text-[10px] font-bold text-[#645D75] uppercase tracking-wide">
+                  Outras sugestões
+                </span>
+                {generatedSeo.altTitles.map((alt, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSeoTitleDraft(alt)}
+                    className="w-full text-left text-[11px] text-[#4B455A] hover:text-[#1E1B2E] bg-[#FAF7F0] hover:bg-[#FFF7ED] border border-[#ECE6D5] hover:border-[#F59E0B] rounded-lg px-2 py-1.5 transition-colors cursor-pointer line-clamp-2"
+                  >
+                    {alt}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Description with Chapters */}
+            <section className="pt-3 border-t border-[#EFE9D8] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[#1E1B2E]">Descrição e capítulos</label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(seoDescDraft);
+                      setSeoCopiedKey('desc');
+                      setTimeout(() => setSeoCopiedKey(null), 1600);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] cursor-pointer"
+                >
+                  <ClipboardCopy className="w-3 h-3" />
+                  <span>{seoCopiedKey === 'desc' ? 'Copiado!' : 'Copiar'}</span>
+                </button>
+              </div>
+              <textarea
+                rows={7}
+                value={seoDescDraft}
+                onChange={(e) => setSeoDescDraft(e.target.value)}
+                className="w-full text-[11px] leading-relaxed bg-[#FAF7F0] border border-[#E5DEC9] rounded-xl p-2.5 text-[#1E1B2E] focus:outline-2 focus:outline-[#E11D48]"
+              />
+            </section>
+
+            {/* Tags */}
+            <section className="pt-3 border-t border-[#EFE9D8] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[#1E1B2E]">
+                  Tags <span className={`font-normal tabular-nums ${seoTagsDraft.length > 500 ? 'text-[#DC2626]' : 'text-[#645D75]'}`}>({seoTagsDraft.length}/500)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(seoTagsDraft);
+                      setSeoCopiedKey('tags');
+                      setTimeout(() => setSeoCopiedKey(null), 1600);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#1E1B2E] cursor-pointer"
+                >
+                  <ClipboardCopy className="w-3 h-3" />
+                  <span>{seoCopiedKey === 'tags' ? 'Copiado!' : 'Copiar'}</span>
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={seoTagsDraft}
+                onChange={(e) => setSeoTagsDraft(e.target.value)}
+                className="w-full text-[11px] leading-relaxed bg-[#FAF7F0] border border-[#E5DEC9] rounded-xl p-2.5 text-[#1E1B2E] focus:outline-2 focus:outline-[#0D9488]"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const full = `TÍTULO:\n${seoTitleDraft}\n\nDESCRIÇÃO:\n${seoDescDraft}\n\nTAGS:\n${seoTagsDraft}`;
+                  try {
+                    await navigator.clipboard.writeText(full);
+                    setSeoCopiedKey('all');
+                    setTimeout(() => setSeoCopiedKey(null), 1800);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold bg-[#E11D48] hover:bg-[#BE123C] text-white cursor-pointer"
+              >
+                <ClipboardCopy className="w-3.5 h-3.5" />
+                <span>{seoCopiedKey === 'all' ? 'Pacote SEO copiado!' : 'Copiar tudo (Título + Descrição + Tags)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSeoTitleDraft(generatedSeo.title);
+                  setSeoDescDraft(generatedSeo.description);
+                  setSeoTagsDraft(generatedSeo.tagsString);
+                }}
+                className="w-full py-1.5 px-3 rounded-lg text-[11px] font-bold bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E5DEC9] text-[#4B455A] cursor-pointer"
+              >
+                Regerar SEO automático da cena atual
+              </button>
             </section>
           </>
         )}

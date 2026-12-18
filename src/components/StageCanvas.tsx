@@ -153,6 +153,7 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
     pendingSceneIndex: number;
     seed: number;
     uiTick: number;
+    finished: boolean;
   }>({
     episodeId: '',
     sceneIndex: 0,
@@ -165,6 +166,7 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
     pendingSceneIndex: 0,
     seed: 1,
     uiTick: 0,
+    finished: false,
   });
 
   // Recording state
@@ -236,6 +238,9 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
         curtainSmoothRef.current = 1;
         break;
     }
+    if (particlesRef.current.length > 220) {
+      particlesRef.current.splice(0, particlesRef.current.length - 220);
+    }
   };
 
   const loadEpisodeScene = (ep: EpisodeScript, idx: number, skipTransition = false) => {
@@ -249,6 +254,7 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
       run.episodeId = ep.id;
       run.sceneIndex = clampedIdx;
       run.sceneElapsed = 0;
+      run.finished = false;
       run.seed += 1;
       run.runtime = createSceneRuntime(scene, run.seed);
       particlesRef.current = [];
@@ -307,6 +313,9 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
   useImperativeHandle(ref, () => ({
     triggerConfetti(cx = STAGE_W * 0.5, cy = STAGE_H * 0.25, count = 65) {
       particlesRef.current.push(...spawnConfettiBurst(count, cx, cy, STAGE_W * 0.6));
+      if (particlesRef.current.length > 220) {
+        particlesRef.current.splice(0, particlesRef.current.length - 220);
+      }
     },
     triggerEffect(type: EffectType, normX?: number, normY?: number) {
       fireEffectInternal(type, normX, normY);
@@ -415,10 +424,11 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
       if (!r.active || !r.mr) return;
       if (r.withCurtains && !r.closing) {
         r.closing = true;
+        if (modeRef.current === 'episodio' && epRunRef.current.runtime) {
+          epRunRef.current.runtime.curtainOverride = 0;
+        }
         onMutateBackdropCurtain?.(0);
         soundEngine.whoosh(false);
-        soundEngine.applause();
-        particlesRef.current.push(...spawnConfettiBurst(60, STAGE_W * 0.5, STAGE_H * 0.2, STAGE_W * 0.6));
         setTimeout(() => {
           if (r.mr && r.mr.state !== 'inactive') r.mr.stop();
         }, 1250);
@@ -555,6 +565,7 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
             run.episodeId = ep.id;
             run.sceneIndex = run.pendingSceneIndex;
             run.sceneElapsed = 0;
+            run.finished = false;
             run.seed += 1;
             const nextSc = ep.scenes[run.sceneIndex];
             run.runtime = createSceneRuntime(nextSc, run.seed);
@@ -618,11 +629,15 @@ export const StageCanvas = forwardRef<StageCanvasHandle, StageCanvasProps>(funct
 
           stepPuppetPhysics(activePuppets, rawDt, sdt, curSettings, true);
 
-          // Advance to next scene when duration completes
+          // Advance to next scene when duration completes (close curtain cleanly once at end)
           if (run.sceneElapsed >= scene.duration && run.transitioning === 'none') {
             if (run.sceneIndex < ep.scenes.length - 1) {
               loadEpisodeScene(ep, run.sceneIndex + 1, false);
-            } else {
+            } else if (!run.finished) {
+              run.finished = true;
+              run.runtime.curtainOverride = 0;
+              particlesRef.current = [];
+              soundEngine.whoosh(false);
               epCallbacksRef.current.onEpisodeFinished?.();
             }
           }

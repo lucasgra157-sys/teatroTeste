@@ -182,6 +182,21 @@ export default function App() {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [selectedKind, setSelectedKind] = useState<'puppet' | 'prop' | null>(null);
   const [theaterMode, setTheaterMode] = useState(false);
+  const [channelName, setChannelName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('papelino_channel_name') || 'Estúdio Papelino';
+    } catch {
+      return 'Estúdio Papelino';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('papelino_channel_name', channelName);
+    } catch {
+      // ignore storage errors
+    }
+  }, [channelName]);
 
   const [recState, setRecState] = useState<{
     recording: boolean;
@@ -231,8 +246,6 @@ export default function App() {
   const handleEpisodeFinished = useCallback(() => {
     setEpPlaying(false);
     ariaVoice.cancel();
-    soundEngine.applause();
-    stageRef.current?.triggerConfetti();
   }, []);
 
   const handleSelectEpisode = (ep: EpisodeScript) => {
@@ -739,6 +752,9 @@ export default function App() {
             onRandomEpisode={handleRandomEpisode}
             onApplyCustomJson={handleApplyCustomJson}
             onSwitchToEpisodeMode={() => setMode('episodio')}
+            mode={mode}
+            channelName={channelName}
+            onChannelNameChange={setChannelName}
           />
         )}
       </main>

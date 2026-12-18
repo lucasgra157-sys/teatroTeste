@@ -283,9 +283,6 @@ export const EPISODE_LIBRARY: EpisodeScript[] = [
         effects: [
           { t: 9.2, type: 'arcoBaloes' },
           { t: 9.5, type: 'notas' },
-          { t: 12.0, type: 'confete' },
-          { t: 17.6, type: 'aplausos' },
-          { t: 18.0, type: 'confete' },
         ],
       },
     ],
@@ -422,8 +419,6 @@ export const EPISODE_LIBRARY: EpisodeScript[] = [
         ],
         effects: [
           { t: 0.5, type: 'bolhas' },
-          { t: 8.3, type: 'confete' },
-          { t: 8.5, type: 'aplausos' },
           { t: 16.5, type: 'coracoes', target: 'sereia' },
         ],
       },
@@ -546,8 +541,7 @@ export const EPISODE_LIBRARY: EpisodeScript[] = [
           { t: 10.5, focus: 'wide', zoom: 1.0 },
         ],
         effects: [
-          { t: 11.6, type: 'confete' },
-          { t: 16.0, type: 'aplausos' },
+          { t: 11.6, type: 'notas' },
         ],
       },
     ],
@@ -760,8 +754,6 @@ export function generateRandomEpisode(): EpisodeScript {
         effects: [
           { t: 0.5, type: 'arcoBaloes' },
           { t: 3.0, type: 'notas' },
-          { t: 6.0, type: 'confete' },
-          { t: 10.2, type: 'aplausos' },
         ],
       },
     ],
